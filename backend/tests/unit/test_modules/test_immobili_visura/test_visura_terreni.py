@@ -236,3 +236,27 @@ Servizi Catastali                                                             Pa
 """
     visura = parse_testo(testo)
     assert (len(visura.fabbricati), visura.terreni_count, visura.terreni) == (1, 1, [])
+
+
+# --- code review of 4c-2 ---------------------------------------------------------------
+
+def test_partita_dopo_la_tabella_delle_porzioni():
+    testo = _scambia("  Classe         2           2\n", "  Classe         2           2\n  Partita: 7001\n")
+    t = _terreno(parse_testo(testo), "21")
+    assert (t.partita, len(t.porzioni)) == ("7001", 2)
+
+
+def test_ente_urbano_senza_redditi_si_legge():
+    testo = _scambia("  Dati di classamento: Redditi: dominicale Euro 16,28; agrario Euro 12,45\n"
+                     "  Superficie: 1.236 m2\n  Particella con qualità: SEMIN IRRIG di classe U",
+                     "  Dati di classamento:\n  Superficie: 1.236 m2\n  Particella con qualità: ENTE URBANO")
+    testo = _scambia("Reddito dominicale: euro 410,43 Reddito agrario: euro 189,08",
+                     "Reddito dominicale: euro 394,15 Reddito agrario: euro 176,63", testo)
+    [p] = _terreno(parse_testo(testo), "24").porzioni
+    assert (p.qualita, p.reddito_dominicale, p.superficie_mq) == ("ENTE URBANO", None, 1236)
+
+
+def test_valore_troppo_lungo_terreno_non_interpretabile():
+    visura = parse_testo(_scambia("Partita: 5001", "Partita: " + "9" * 30))
+    assert _non_importati(visura)
+    assert any("partita troppo lungo" in w for w in visura.warnings)

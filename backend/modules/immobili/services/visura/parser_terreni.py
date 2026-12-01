@@ -63,6 +63,11 @@ _PARTITA = re.compile(r"Partita: (\S+)")
 _DIVISA = re.compile(r"Particella divisa in (\d+) porzioni")
 
 _TABELLA = re.compile(r"^\s*Porzione\s+\S")
+# Running text that may follow the portions table: read with the text, not as cells.
+_DOPO_TABELLA = re.compile(r"^\s*(Partita:|Annotazion)")
+# Column sizes of immo_beni / immo_terreni_porzioni: a longer value is not a cadastral one.
+_MAX_LEN = {"porzione": 5, "classe": 10, "qualita": 100, "deduzioni": 100, "comune": 100,
+            "sezione": 20, "foglio": 20, "particella": 20, "denominatore": 20, "subalterno": 20, "partita": 20}
 _ETICHETTA = re.compile(r"^\s*(Reddito|dominicale|agrario|Deduzioni|Superficie(?: m2)?|Qualit\S*|Classe)(?=\s|$)")
 _MAX_PORZIONI = 50
 _TOLLERANZA = 2  # a value may start a little left of its portion code
@@ -147,17 +152,29 @@ def _somma(valori) -> Optional[Decimal]:
     return None if any(v is None for v in valori) else sum(valori, Decimal(0))
 
 
+def _lunghezze(**valori) -> None:
+    for campo, valore in valori.items():
+        if valore is not None and len(valore) > _MAX_LEN[campo]:
+            raise TerrenoIllegibile(f"{campo} troppo lungo")
+
+
 def _leggi_blocco(righe: List[str]) -> TerrenoParsed:
     tabella = next((k for k, r in enumerate(righe) if _TABELLA.match(r)), len(righe))
-    testo = " ".join(re.sub(r"\s+", " ", r).strip() for r in righe[:tabella])
+    dopo = [r for r in righe[tabella:] if _DOPO_TABELLA.match(r)]
+    righe = [r for r in righe if r not in dopo] if dopo else righe
+    testo = " ".join(re.sub(r"\s+", " ", r).strip() for r in [*righe[:tabella], *dopo])
 
     comune, ident = _COMUNE.search(testo), _IDENT.search(testo)
     if not comune or not ident:
         raise TerrenoIllegibile("dati identificativi mancanti")
     redditi, superficie = _REDDITI.search(testo), _SUPERFICIE.search(testo)
-    if not redditi or not superficie:
+    qualita = _QUALITA.search(testo)
+    # An ente urbano has no incomes: read anyway, it is left out by the import.
+    ente_urbano = qualita is not None and qualita.group("q").startswith(("ENTE URBANO", "ENTI URBANI"))
+    if not superficie or (not redditi and not ente_urbano):
         raise TerrenoIllegibile("redditi o superficie mancanti")
-    dominicale, agrario = parse_it_decimal(redditi.group(1)), parse_it_decimal(redditi.group(2))
+    dominicale = parse_it_decimal(redditi.group(1)) if redditi else None
+    agrario = parse_it_decimal(redditi.group(2)) if redditi else None
     totale_mq = _superficie(superficie.group(1))
 
     divisa = _DIVISA.search(testo)
@@ -173,7 +190,6 @@ def _leggi_blocco(righe: List[str]) -> TerrenoParsed:
                 (dominicale, agrario):
             raise TerrenoIllegibile("redditi delle porzioni diversi dal totale della particella")
     else:
-        qualita = _QUALITA.search(testo)
         if not qualita:
             raise TerrenoIllegibile("qualità mancante")
         deduzioni = _DEDUZIONI.search(testo)
@@ -188,6 +204,11 @@ def _leggi_blocco(righe: List[str]) -> TerrenoParsed:
         )]
 
     partita = _PARTITA.search(testo)
+    _lunghezze(comune=comune.group("nome").strip(), sezione=ident.group("sez"), foglio=ident.group("foglio"),
+               particella=ident.group("part"), denominatore=ident.group("den"), subalterno=ident.group("sub"),
+               partita=partita.group(1) if partita else None)
+    for p in porzioni:
+        _lunghezze(porzione=p.porzione, classe=p.classe, qualita=p.qualita, deduzioni=p.deduzioni)
     return TerrenoParsed(
         comune=comune.group("nome").strip(),
         codice_catastale_comune=comune.group("codice"),

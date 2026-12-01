@@ -252,7 +252,10 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   sola modifica "porzioni" che le sostituisce in blocco e registra la
   variazione della superficie. Nome, tipologia, edificabile, esente IMU,
   servitù e note restano dell'utente. Gli **enti urbani** non si creano
-  (avviso). I terreni con gli stessi intestati hanno lo stesso `gruppo`.
+  (avviso; si leggono anche senza redditi) e i loro soli intestatari non sono
+  proposti. Valori più lunghi delle colonne rendono il terreno non
+  interpretabile. Un bene a sistema con un `comune_codice` diverso da quello
+  della visura (es. dopo una fusione di comuni) non viene abbinato. I terreni con gli stessi intestati hanno lo stesso `gruppo`.
   Chi non ha `terreno.view` non vede i terreni nella proposta (avviso) e non
   li importa.
 - Proposta di modifiche da confermare: anagrafiche da aggiungere, unità da

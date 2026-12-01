@@ -54,7 +54,8 @@ from .visura_import_comune import (  # noqa: F401  (re-exported: routes, lettura
     valida_diritti,
     visura_documento,
 )
-from .visura_import_terreni import carica_terreni, proponi_terreni, scegli_terreni, scrivi_terreni, valida_terreni
+from .visura_import_terreni import _label as _label_terreno
+from .visura_import_terreni import carica_terreni, e_ente_urbano, proponi_terreni, scegli_terreni, scrivi_terreni, valida_terreni
 
 logger = logging.getLogger(__name__)
 
@@ -151,6 +152,12 @@ def build_proposal(db: Session, visura: VisuraParsed, includi_terreni: bool = Tr
         visura = dataclasses.replace(visura, terreni=[])
     elif visura.terreni_count and not visura.terreni:
         avvisi_globali.append(f"{visura.terreni_count} terreni trovati nella visura: non importati")
+    if any(e_ente_urbano(t) for t in visura.terreni):
+        # Not created: the site of a building, no incomes; its intestati are not proposed either.
+        for t in visura.terreni:
+            if e_ente_urbano(t):
+                avvisi_globali.append(f"Particella {_label_terreno(t)}: ente urbano, non creata come terreno")
+        visura = dataclasses.replace(visura, terreni=[t for t in visura.terreni if not e_ente_urbano(t)])
     soggetti, soggetti_by_key = build_soggetti(db, visura, avvisi_globali)
     indice = IndiceBeni([*_existing_units(db), *(carica_terreni(db) if visura.terreni else [])])
     categorie = {c.codice: c.id for c in db.query(CategoriaCatastale).all()}

@@ -305,3 +305,22 @@ def test_permessi_terreni_alla_conferma(pg_session, monkeypatch):
     result = rotte.apply_import_visura(body=body, db=pg_session, tenant_schema=TENANT,
                                        current_user=Utente({"immobile.create", "terreno.view", "terreno.create"}))
     assert len(result.terreni_creati) == 4
+
+
+# --- code review of 4c-2 ---------------------------------------------------------------
+
+def test_porzioni_a_mano_senza_codice_e_classe(pg_session):
+    """Portions compared with missing values: no TypeError sorting None against text."""
+    esistente = _terreno_a_mano(pg_session)
+    esistente.porzioni = [TerrenoPorzione(qualita="SEMINATIVO", classe="3", superficie_mq=5000),
+                          TerrenoPorzione(qualita="SEMINATIVO", classe=None, superficie_mq=4000)]
+    pg_session.flush()
+    t = _proposta_terreno(build_proposal(pg_session, _fondo()), "25")
+    assert "porzioni" in [m.campo for m in t.modifiche]
+
+
+def test_intestatario_solo_di_un_ente_urbano_non_proposto(pg_session):
+    testo = FONDO.replace("Particella con qualità: FRUTTETO di classe 1", "Particella con qualità: ENTE URBANO")
+    proposta = build_proposal(pg_session, _fondo(testo))
+    assert "SOCIETA' AGRICOLA ESEMPIO S.S." not in [s.nominativo for s in proposta.soggetti]
+    assert any("particella 68: ente urbano" in a for a in proposta.avvisi)

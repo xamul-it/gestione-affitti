@@ -70,12 +70,14 @@ def _euro(valore) -> Optional[Decimal]:
 
 def _firma(porzioni) -> list:
     """Portions compared as data: written by hand ("af,am") or from a visura ("AF, AM") they are equal."""
-    return sorted(
+    righe = [
         ((p.porzione or "").upper(), (p.qualita or "").strip().upper(), (p.classe or "").upper() or None,
          round(float(p.superficie_mq or 0)), _euro(p.reddito_dominicale), _euro(p.reddito_agrario),
          _deduzioni(p.deduzioni))
         for p in porzioni
-    )
+    ]
+    # Sorted on text: values may be missing (None does not compare with str or Decimal).
+    return sorted(righe, key=lambda r: tuple("" if v is None else str(v) for v in r))
 
 
 def _porzioni_attuali(terreno: Terreno) -> List[dict]:
@@ -85,13 +87,14 @@ def _porzioni_attuali(terreno: Terreno) -> List[dict]:
     ).model_dump(mode="json") for p in terreno.porzioni]
 
 
+def e_ente_urbano(t: TerrenoParsed) -> bool:
+    return any(_ENTE_URBANO.match(p.qualita) for p in t.porzioni)
+
+
 def proponi_terreni(db: Session, visura: VisuraParsed, indice: IndiceBeni, soggetti: List[SoggettoProposta],
                     soggetti_by_key: Dict[str, SoggettoProposta], avvisi_globali: List[str]) -> List[TerrenoProposta]:
     abbinati = []
     for t in visura.terreni:
-        if any(_ENTE_URBANO.match(p.qualita) for p in t.porzioni):
-            avvisi_globali.append(f"Particella {_label(t)}: ente urbano, non creata come terreno")
-            continue
         avvisi: List[str] = []
         comune = _resolve_comune(db, t.codice_catastale_comune, t.comune, t.provincia)
         if comune:
