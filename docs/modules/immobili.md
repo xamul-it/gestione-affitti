@@ -235,9 +235,21 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   ancora disponibile").
 - Proposta di modifiche da confermare: anagrafiche da aggiungere, unità da
   aggiungere o aggiornare (campo per campo), diritti da aggiungere.
-- Abbinamento: soggetto per codice fiscale (enti senza CF per ragione
-  sociale); unità per comune + foglio + particella + subalterno (zeri
+- Abbinamento: soggetto per codice fiscale; senza CF, una riga con la data
+  di nascita è una persona fisica, abbinata per cognome + nome + data di
+  nascita (con più anagrafiche uguali nessuna è abbinata: avviso e creazione
+  deselezionata), una riga senza nascita è un ente, abbinato per ragione
+  sociale; unità per comune + foglio + particella + subalterno (zeri
   iniziali ignorati); diritto per unità + soggetto + tipo di relazione.
+- Stesso soggetto con lo stesso diritto su più righe (es. 1/2 e 1/4 per
+  titoli diversi): una sola relazione con la somma delle quote sul
+  denominatore comune (minimo comune multiplo se diversi, mai ridotta), i
+  testi di tutte le righe nelle note e un avviso.
+- **Visura più vecchia** di quella corrente del bene (ordine di caricamento
+  qualunque): i diritti che non sono a sistema sono "superati", deselezionati;
+  selezionandoli si registrano come storico, con una data di fine
+  obbligatoria tra la data di questa visura e quella più recente. I diritti
+  più recenti non danno l'avviso "presente a sistema ma non in visura".
 - I diritti entrano come relazioni dei diritti reali (`core_relazioni`), non
   più come proprietari: comproprietario e proprietario sono entrambi
   `proprieta`, con la quota. La quota è quella scritta in visura come
@@ -250,7 +262,7 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
 - Le modifiche ai campi catastali (da visura o a mano) vanno nel registro
   `immo_variazioni_catastali`, consultabile nella scheda immobile.
 
-Limiti noti: persona fisica senza CF salvata come ente; nomi tutti
+Limiti noti: nomi tutti
 maiuscoli; sezione urbana ignorata; terreni solo contati, non importati;
 riepilogo IMU/TASI non supportato.
 

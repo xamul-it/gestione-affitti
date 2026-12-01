@@ -8,17 +8,21 @@ di bene" (only fabbricati today) so terreni can be added as a new section.
 
 Matching rules (spec docs/superpowers/specs/2026-10-30-import-visure-catastali-design.md):
 - soggetto: by codice fiscale; without CF, PERSONA_GIURIDICA by
-  case-insensitive ragione_sociale
+  case-insensitive ragione_sociale, PERSONA_FISICA by name + birth date
+  (several candidates: none is matched, creation deselected)
 - unità: by città + foglio + particella + subalterno (leading zeros ignored)
 - diritto: same unità + same soggetto + same relation type (open relations of the
   diritti_reali family; co-owner and owner are both 'proprieta')
 """
+import dataclasses
 import io
 import logging
 import re
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass, field
 from fractions import Fraction
+from math import lcm
 from typing import Dict, List, Optional, Tuple
 
 from sqlalchemy import func, or_
@@ -160,10 +164,26 @@ def _soggetto_display(s: SoggettoAnagrafico) -> str:
 
 
 def _intestato_key(i: IntestatoParsed) -> str:
-    return i.codice_fiscale or f"nome:{normalize_nome(i.nominativo)}"
+    if i.codice_fiscale:
+        return i.codice_fiscale
+    nascita = f":{i.data_nascita.isoformat()}" if i.data_nascita else ""
+    return f"nome:{normalize_nome(i.nominativo)}{nascita}"
+
+
+def _candidati_persona(db: Session, i: IntestatoParsed) -> List[SoggettoAnagrafico]:
+    """Persons without a CF in the visura: same name and birth date."""
+    stessa_nascita = db.query(SoggettoAnagrafico).filter(
+        SoggettoAnagrafico.tipo_soggetto == TipoSoggetto.PERSONA_FISICA,
+        SoggettoAnagrafico.data_nascita == i.data_nascita,
+    ).all()
+    nome = normalize_nome(i.nominativo)
+    return [s for s in stessa_nascita if normalize_nome(f"{s.cognome or ''} {s.nome or ''}") == nome]
 
 
 def _match_soggetto(db: Session, i: IntestatoParsed) -> Optional[SoggettoAnagrafico]:
+    if not i.codice_fiscale and not i.persona_giuridica:
+        candidati = _candidati_persona(db, i)
+        return candidati[0] if len(candidati) == 1 else None
     if i.codice_fiscale:
         q = db.query(SoggettoAnagrafico)
         if i.codice_fiscale.isdigit():
@@ -184,7 +204,8 @@ def _match_soggetto(db: Session, i: IntestatoParsed) -> Optional[SoggettoAnagraf
     )
 
 
-def _build_soggetti(db: Session, visura: VisuraParsed) -> Tuple[List[SoggettoProposta], Dict[str, SoggettoProposta]]:
+def _build_soggetti(db: Session, visura: VisuraParsed, avvisi: List[str]
+                    ) -> Tuple[List[SoggettoProposta], Dict[str, SoggettoProposta]]:
     proposte: List[SoggettoProposta] = []
     by_key: Dict[str, SoggettoProposta] = {}
     for f in visura.fabbricati:
@@ -193,6 +214,15 @@ def _build_soggetti(db: Session, visura: VisuraParsed) -> Tuple[List[SoggettoPro
             if k in by_key:
                 continue
             existing = _match_soggetto(db, i)
+            ambiguo = False
+            if existing is None and not i.codice_fiscale and not i.persona_giuridica:
+                n = len(_candidati_persona(db, i))
+                if n > 1:
+                    ambiguo = True
+                    avvisi.append(
+                        f"{n} anagrafiche corrispondono a {i.nominativo} nato/a il "
+                        f"{i.data_nascita.strftime('%d/%m/%Y')}: nessuna abbinata, la creazione è deselezionata"
+                    )
             campi: List[str] = []
             if existing is None:
                 azione = "crea"
@@ -214,6 +244,7 @@ def _build_soggetti(db: Session, visura: VisuraParsed) -> Tuple[List[SoggettoPro
                 data_nascita=i.data_nascita,
                 luogo_nascita=i.luogo_nascita,
                 campi_da_completare=campi,
+                selezionato=not ambiguo,
             )
             proposte.append(p)
             by_key[k] = p
@@ -249,6 +280,28 @@ def _testo_quota(numeratore: Optional[int], denominatore: Optional[int]) -> str:
     return f"{numeratore}/{denominatore}" if numeratore is not None and denominatore else "-"
 
 
+def _unisci_intestati(intestati: List[IntestatoParsed]) -> List[IntestatoParsed]:
+    """One row per soggetto and relation type: a visura may list the same right twice (1/2 + 1/4 by
+    different titles). Shares are added as written, on the common denominator (least common multiple
+    when they differ), never reduced; the texts are kept side by side."""
+    gruppi: Dict[Tuple[str, str], List[IntestatoParsed]] = {}
+    for i in intestati:
+        gruppi.setdefault((_intestato_key(i), _tipo_relazione(i.tipo_diritto)), []).append(i)
+    uniti: List[IntestatoParsed] = []
+    for righe in gruppi.values():
+        if len(righe) == 1:
+            uniti.append(righe[0])
+            continue
+        quota = None
+        if all(r.quota for r in righe):
+            den = lcm(*(d for _, d in (r.quota for r in righe)))
+            quota = (sum(n * (den // d) for n, d in (r.quota for r in righe)), den)
+        uniti.append(dataclasses.replace(
+            righe[0], quota=quota, diritto_testo=" + ".join(r.diritto_testo for r in righe),
+        ))
+    return uniti
+
+
 def _data_visura_corrente(db: Session, unit_id: int):
     """data_riferimento of the visura currently in force for the unit, if any."""
     return (
@@ -267,10 +320,10 @@ def _data_visura_corrente(db: Session, unit_id: int):
 
 
 def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
-    soggetti, soggetti_by_key = _build_soggetti(db, visura)
+    avvisi_globali = list(visura.warnings)
+    soggetti, soggetti_by_key = _build_soggetti(db, visura, avvisi_globali)
     existing_units = _existing_units(db)
     categorie = {c.codice: c.id for c in db.query(CategoriaCatastale).all()}
-    avvisi_globali = list(visura.warnings)
     if visura.terreni_count:
         avvisi_globali.append(f"{visura.terreni_count} terreni trovati nella visura: non importati")
 
@@ -302,6 +355,9 @@ def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
             "piano": f.piano,
         }
         modifiche: List[CampoModifica] = []
+        piu_recente = _data_visura_corrente(db, existing.id) if existing is not None else None
+        if piu_recente is not None and piu_recente <= visura.data:
+            piu_recente = None
         if existing is not None:
             for campo, nuovo in nuovi.items():
                 attuale = getattr(existing, campo)
@@ -310,8 +366,7 @@ def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
             attuale_block = extract_note_block(existing.note)
             if _block_body(attuale_block) != _block_body(block):
                 modifiche.append(CampoModifica(campo="note_catastali", attuale=attuale_block, nuovo=block))
-            piu_recente = _data_visura_corrente(db, existing.id)
-            if piu_recente is not None and piu_recente > visura.data and modifiche:
+            if piu_recente is not None and modifiche:
                 # Importing an older visura (e.g. for history) must not revert newer data by default.
                 for m in modifiche:
                     m.selezionato = False
@@ -323,10 +378,17 @@ def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
         diritti: List[DirittoProposta] = []
         esistenti = _diritti_esistenti(db, existing.id) if existing is not None else []
         visti = set()
-        for i in f.intestati:
+        righe = Counter((_intestato_key(i), _tipo_relazione(i.tipo_diritto)) for i in f.intestati)
+        for i in _unisci_intestati(f.intestati):
             sp = soggetti_by_key[_intestato_key(i)]
             tipo_rel = _tipo_relazione(i.tipo_diritto)
             visti.add((sp.soggetto_id, tipo_rel))
+            n_righe = righe[(_intestato_key(i), tipo_rel)]
+            if n_righe > 1:
+                avvisi.append(
+                    f"{n_righe} righe di {tipo_rel.replace('_', ' ')} per {i.nominativo} "
+                    f"unite in un'unica quota {_testo_quota(*i.quota) if i.quota else '-'}"
+                )
             azione = "crea"
             if sp.soggetto_id is not None:
                 for d, soggetto_id in esistenti:
@@ -341,6 +403,7 @@ def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
                                 f"visura {_testo_quota(*i.quota)}"
                             )
                         break
+            superato = azione == "crea" and piu_recente is not None
             diritti.append(DirittoProposta(
                 soggetto_key=sp.key,
                 nominativo=i.nominativo,
@@ -349,9 +412,17 @@ def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
                 quota_denominatore=i.quota[1] if i.quota else None,
                 note=i.diritto_testo,
                 azione=azione,
+                superato=superato,
+                selezionato=not superato,
             ))
+        if any(d.superato for d in diritti):
+            avvisi.append(
+                f"Esiste una visura più recente ({piu_recente.strftime('%d/%m/%Y')}): i diritti che non sono "
+                "a sistema sono superati e deselezionati; per registrarli come storico indica la data di fine"
+            )
         for d, soggetto_id in esistenti:
-            if (soggetto_id, d["tipo"]) not in visti:
+            # The newer rights in force are missing from an older visura by definition.
+            if piu_recente is None and (soggetto_id, d["tipo"]) not in visti:
                 s = db.get(SoggettoAnagrafico, soggetto_id)
                 nome = _soggetto_display(s) if s else f"soggetto {soggetto_id}"
                 avvisi.append(f"Diritto {d['tipo_nome']} di {nome} presente a sistema ma non in visura")
@@ -385,6 +456,7 @@ def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
             note_catastali=block,
             modifiche=modifiche,
             diritti=diritti,
+            data_visura_piu_recente=piu_recente,
             avvisi=avvisi,
         ))
 
@@ -453,9 +525,12 @@ def merge_client_choices(server: VisuraProposta, client: VisuraProposta) -> Visu
         scelte_modifiche = {m.campo: m.selezionato for m in c.modifiche}
         for m in u.modifiche:
             m.selezionato = scelte_modifiche.get(m.campo, False)
-        scelte_diritti = {(d.soggetto_key, d.tipo_diritto): d.selezionato for d in c.diritti}
+        scelte_diritti = {(d.soggetto_key, d.tipo_diritto): d for d in c.diritti}
         for d in u.diritti:
-            d.selezionato = scelte_diritti.get((d.soggetto_key, d.tipo_diritto), False)
+            scelta = scelte_diritti.get((d.soggetto_key, d.tipo_diritto))
+            d.selezionato = scelta.selezionato if scelta is not None else False
+            if d.superato and scelta is not None:
+                d.data_fine = scelta.data_fine
     return server
 
 
@@ -472,6 +547,9 @@ def _validate(db: Session, proposta: VisuraProposta) -> Dict[str, UnitaImmobilia
     for u in proposta.unita:
         if not u.selezionato:
             continue
+        for d in u.diritti:
+            if d.selezionato and d.superato:
+                _valida_fine_superato(d, proposta.data_visura, u.data_visura_piu_recente)
         if u.azione == "crea":
             missing = [c for c in ("tipo", "indirizzo", "citta") if not (getattr(u, c) or "").strip()]
             if missing:
@@ -483,6 +561,17 @@ def _validate(db: Session, proposta: VisuraProposta) -> Dict[str, UnitaImmobilia
             raise VisuraImportError(f"Unità {_label(u)} non più corrispondente: ricarica la visura")
         existing[u.key] = unit
     return existing
+
+
+def _valida_fine_superato(d: DirittoProposta, dal, al) -> None:
+    """A superseded right was in force on the date of its visura and over by the newer one."""
+    if d.data_fine is None:
+        raise VisuraImportError(f"Indica la data di fine del diritto superato di {d.nominativo}")
+    if not (dal <= d.data_fine <= al):
+        raise VisuraImportError(
+            f"La data di fine del diritto superato di {d.nominativo} deve essere "
+            f"tra il {dal.strftime('%d/%m/%Y')} e il {al.strftime('%d/%m/%Y')}"
+        )
 
 
 def _create_soggetto(s: SoggettoProposta) -> SoggettoAnagrafico:
@@ -632,6 +721,7 @@ def apply_proposal(
                 quota = (d.quota_numeratore, d.quota_denominatore) if d.quota_numeratore and d.quota_denominatore else None
                 crea_relazione_bene(
                     db, tenant_schema, user_id, unit.id, soggetto_id, tipo_rel, quota=quota, note=d.note[:500],
+                    data_fine=d.data_fine if d.superato else None,
                 )
                 esistenti.add((soggetto_id, tipo_rel))
                 diritti_aggiunti += 1

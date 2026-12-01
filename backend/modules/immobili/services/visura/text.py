@@ -112,7 +112,8 @@ def build_intestato(
 ) -> IntestatoParsed:
     nominativo = re.sub(r"\s+", " ", nominativo).strip()
     cf = (codice_fiscale or "").replace("*", "").strip().upper() or None
-    persona_giuridica = cf is None or bool(_CF_PG.match(cf))
+    # Without a CF, a birth date tells a person (it happens in older visure) from an ente.
+    persona_giuridica = (cf is None and data_nascita is None) or bool(cf and _CF_PG.match(cf))
     cognome = nome = ragione_sociale = None
     if persona_giuridica:
         ragione_sociale = nominativo

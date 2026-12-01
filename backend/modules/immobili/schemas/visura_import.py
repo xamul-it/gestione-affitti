@@ -46,6 +46,10 @@ class DirittoProposta(BaseModel):
     quota_denominatore: Optional[int] = None
     note: str
     azione: Literal["crea", "invariato"]
+    # In an older visura, a right missing from the system was superseded by the newer one:
+    # deselected, and created only as history with the end date the user writes.
+    superato: bool = False
+    data_fine: Optional[date] = None
     selezionato: bool = True
 
 
@@ -71,6 +75,7 @@ class UnitaProposta(BaseModel):
     note_catastali: str
     modifiche: List[CampoModifica] = []
     diritti: List[DirittoProposta] = []
+    data_visura_piu_recente: Optional[date] = None
     avvisi: List[str] = []
     selezionato: bool = True
 
