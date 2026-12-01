@@ -1,6 +1,6 @@
 """
 Raggruppamenti (rami) of beni: tree, detail, create, edit/archive, move,
-delete, and the ramo's own relations (tenancies, assignments).
+delete, and the ramo's relations (tenancies, assignments), own and inherited.
 
 Permissions (no new ones): a ramo is seen with immobile.view or terreno.view
 and changed with immobile.edit or terreno.edit; inside a ramo only the beni of
@@ -24,7 +24,7 @@ from ..schemas.raggruppamenti import (
 from ..schemas.relazioni_bene import RelazioneBeneCreata, RelazioneBeneCreate, RelazioniBeneResponse
 from ..services.raggruppamenti import (
     RamoNonCancellabile, aggiorna_raggruppamento, antenati, cancella_raggruppamento, crea_raggruppamento,
-    sposta_raggruppamento,
+    ha_storia, sposta_raggruppamento,
 )
 from ..services.relazioni_bene import (
     crea_relazione_raggruppamento, permessi_modifica_ramo, permessi_vista_ramo, relazioni_del_raggruppamento,
@@ -133,6 +133,7 @@ def _dettaglio(db: Session, ramo: Raggruppamento, utente) -> RaggruppamentoDetta
         note=ramo.note, padre_id=ramo.padre_id, percorso=percorso,
         figli=[RamoBase(id=f.id, tipo=f.tipo, nome=f.nome, attivo=f.attivo) for f in figli],
         beni=[BeneNelRamo.model_validate(b) for b in _beni_visibili(db, utente, [ramo.id]).get(ramo.id, [])],
+        cancellabile=not ha_storia(db, ramo.id),
     )
 
 
@@ -185,7 +186,7 @@ def delete_raggruppamento(raggruppamento_id: int, db: Session = Depends(get_db),
     return Response(status_code=204)
 
 
-# --- Own relations of the ramo (changing or closing one stays on /relazioni/{id}) ----------
+# --- Relations of the ramo, own and inherited (changing or closing one stays on /relazioni/{id}) ----------
 
 @router.get("/{raggruppamento_id}/relazioni", response_model=RelazioniBeneResponse)
 def get_relazioni_raggruppamento(
@@ -198,10 +199,14 @@ def get_relazioni_raggruppamento(
     _verifica(current_user, _VISTA, "soggetto.view")
     _ramo(db, raggruppamento_id)
     # Its relations hold for the beni below: the view of at least one of their types is needed.
-    if not getattr(current_user, "is_superuser", False) and not (
-            permessi_vista_ramo(db, raggruppamento_id) & current_user.get_permissions()):
-        raise HTTPException(status_code=403, detail="Permessi insufficienti sui beni del raggruppamento")
-    return relazioni_del_raggruppamento(db, tenant_schema, raggruppamento_id, solo_correnti)
+    visibili = None
+    if not getattr(current_user, "is_superuser", False):
+        permessi = current_user.get_permissions()
+        # Checked on each ancestor too: an empty ramo is readable with either permission, its parent may not be.
+        visibili = {r.id for r in antenati(db, raggruppamento_id) if permessi_vista_ramo(db, r.id) & permessi}
+        if raggruppamento_id not in visibili:
+            raise HTTPException(status_code=403, detail="Permessi insufficienti sui beni del raggruppamento")
+    return relazioni_del_raggruppamento(db, tenant_schema, raggruppamento_id, solo_correnti, visibili)
 
 
 @router.post("/{raggruppamento_id}/relazioni", response_model=RelazioneBeneCreata, status_code=201)

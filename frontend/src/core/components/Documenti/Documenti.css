@@ -93,6 +93,28 @@
   font-weight: 600;
 }
 
+.doc-panel__header h4 {
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: 600;
+}
+
+/* Panels stacked in the same card; a hidden one leaves no gap. */
+.doc-panel + .doc-panel {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--gray-300);
+}
+
+.doc-panel__azione {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-brand);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
 .doc-panel .ds-btn svg {
   vertical-align: -3px;
 }

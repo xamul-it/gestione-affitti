@@ -10,11 +10,13 @@ from sqlalchemy import text
 
 from anagrafica_italiana.models import SoggettoAnagrafico
 from anagrafica_italiana.models.soggetto_anagrafico import TipoSoggetto
+from app.core.database import engine
 from immobili.models import Raggruppamento, UnitaImmobiliare
 from immobili.services.raggruppamenti import (
     TIPI_RAGGRUPPAMENTO, RamoNonCancellabile, antenati, aggiorna_raggruppamento, cancella_raggruppamento,
     crea_raggruppamento, discendenti_ids, sposta_bene, sposta_raggruppamento,
 )
+from tests.integration.conftest import TEST_TENANT
 
 pytestmark = pytest.mark.integration
 
@@ -161,3 +163,46 @@ def test_cancella_con_documento(albero):
         "VALUES ('RAGGRUPPAMENTO', :e, 'DOCUMENTO_GENERICO')"), {"e": e.id})
     with pytest.raises(RamoNonCancellabile):
         cancella_raggruppamento(db, e)
+
+
+# --- archived ancestors, concurrent moves (phase 4b, issue #7) -------------------
+
+def test_sposta_sotto_archiviato(albero):
+    """E is active but hidden under the archived C: nothing goes into it."""
+    db, c, e, a, u = albero
+    aggiorna_raggruppamento(db, c, attivo=False)
+    altro = crea_raggruppamento(db, "ALTRO", "Altrove")
+    with pytest.raises(ValueError, match="Il raggruppamento è archiviato"):
+        sposta_bene(db, u, e.id)
+    with pytest.raises(ValueError, match="Il raggruppamento è archiviato"):
+        crea_raggruppamento(db, "ALTRO", "x", padre_id=e.id)
+    with pytest.raises(ValueError, match="Il raggruppamento è archiviato"):
+        sposta_raggruppamento(db, altro, e.id)
+    assert u.raggruppamento_id is None and altro.padre_id is None
+
+
+def test_sposta_fuori_da_archiviato(albero):
+    db, c, e, _, _ = albero
+    aggiorna_raggruppamento(db, c, attivo=False)
+    sposta_raggruppamento(db, e, None)
+    assert e.padre_id is None
+
+
+def test_sposta_prende_il_lock(albero):
+    db, c, e, _, _ = albero
+    sql = "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()"
+    prima = db.execute(text(sql)).scalar()
+    sposta_raggruppamento(db, e, None)
+    assert db.execute(text(sql)).scalar() == prima + 1
+
+
+def test_il_lock_e_dello_schema(albero):
+    """A move in a tenant does not wait for the moves of another."""
+    db, _, e, _, _ = albero
+    sposta_raggruppamento(db, e, None)
+    with engine.connect() as altra:
+        preso = altra.execute(text("SELECT pg_try_advisory_xact_lock(hashtext('immo_raggruppamenti'), "
+                                   "hashtext(:s))"), {"s": "tenant_test_nuovo"}).scalar()
+        occupato = altra.execute(text("SELECT pg_try_advisory_xact_lock(hashtext('immo_raggruppamenti'), "
+                                      "hashtext(:s))"), {"s": TEST_TENANT}).scalar()
+    assert (preso, occupato) == (True, False)

@@ -19,8 +19,21 @@ const SCADENZE = [
   { value: '365', label: 'Entro un anno' },
 ];
 
+// What the documents hang on: the label falls back on the id.
+const OGGETTI = {
+  IMMOBILE: { to: (id) => `/beni/${id}`, nome: 'Immobile' },
+  RAGGRUPPAMENTO: { to: (id) => `/raggruppamenti/${id}`, nome: 'Raggruppamento' },
+};
+const ENTITY_TYPES = Object.keys(OGGETTI);
+
+// The order of the API: newest reference date first (none last), then the last created.
+function piuRecenti(a, b) {
+  return (b.data_riferimento || '').localeCompare(a.data_riferimento || '')
+    || (b.created_at || '').localeCompare(a.created_at || '') || b.id - a.id;
+}
+
 /**
- * All the documents of the immobili module (/immobili/documenti), filterable
+ * All the documents of the immobili module, of beni and raggruppamenti (/immobili/documenti), filterable
  * by type, history and expiry. Filters live in the URL (?tipo=APE&sostituiti=1&scadenza=90).
  */
 export default function DocumentiImmobiliPage() {
@@ -43,17 +56,26 @@ export default function DocumentiImmobiliPage() {
   };
 
   useEffect(() => {
-    documentiAPI.getTipi('IMMOBILE').then((r) => setTipi(r.data || [])).catch(() => setTipi([]));
+    Promise.all(ENTITY_TYPES.map((t) => documentiAPI.getTipi(t)))
+      .then((risposte) => {
+        const perCodice = new Map(risposte.flatMap((r) => r.data || []).map((t) => [t.codice, t]));
+        setTipi([...perCodice.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'it')));
+      })
+      .catch(() => setTipi([]));
   }, []);
 
   useEffect(() => {
     let attivo = true;
     setLoading(true);
-    const query = { entity_type: 'IMMOBILE', modulo: 'immobili', includi_sostituiti: sostituiti, limit: 500 };
+    const query = { modulo: 'immobili', includi_sostituiti: sostituiti, limit: 500 };
     if (tipo) query.tipo_codice = tipo;
     if (scadenza !== '') query.scadenza_entro_giorni = Number(scadenza);
-    documentiAPI.list(query)
-      .then((r) => { if (attivo) { setDocumenti(r.data || []); setError(null); } })
+    Promise.all(ENTITY_TYPES.map((entity_type) => documentiAPI.list({ entity_type, ...query })))
+      .then((risposte) => {
+        if (!attivo) return;
+        setDocumenti(risposte.flatMap((r) => r.data || []).sort(piuRecenti));
+        setError(null);
+      })
       .catch((err) => { if (attivo) setError(formatApiError(err)); })
       .finally(() => { if (attivo) setLoading(false); });
     return () => { attivo = false; };
@@ -65,7 +87,7 @@ export default function DocumentiImmobiliPage() {
     <div className="documenti-immobili">
       <header className="documenti-immobili__header">
         <h2>Documenti</h2>
-        <p className="doc-muted">Visure, APE, planimetrie e gli altri documenti di tutte le unità immobiliari.</p>
+        <p className="doc-muted">Visure, APE, planimetrie e gli altri documenti di unità, terreni e raggruppamenti.</p>
       </header>
 
       <CaricamentoDocumenti onCaricato={() => setVersione((v) => v + 1)} />
@@ -98,7 +120,7 @@ export default function DocumentiImmobiliPage() {
           <table className="documenti-immobili__table">
             <thead>
               <tr>
-                <th scope="col">Immobile</th>
+                <th scope="col">Bene o raggruppamento</th>
                 <th scope="col">Tipologia</th>
                 <th scope="col">Data</th>
                 <th scope="col">Scadenza</th>
@@ -107,10 +129,11 @@ export default function DocumentiImmobiliPage() {
             </thead>
             <tbody>
               {documenti.map((d) => {
+                const oggetto = OGGETTI[d.entity_type] || OGGETTI.IMMOBILE;
                 const badge = statoScadenza(d, tipiByCodice[d.tipo_codice]);
                 return (
                   <tr key={d.id} className={d.stato === 'SOSTITUITO' ? 'is-sostituito' : ''}>
-                    <td data-label="Immobile"><Link to={`/beni/${d.entity_id}`}>{d.entity_label || `Immobile #${d.entity_id}`}</Link></td>
+                    <td data-label="Bene o raggruppamento"><Link to={oggetto.to(d.entity_id)}>{d.entity_label || `${oggetto.nome} #${d.entity_id}`}</Link></td>
                     <td data-label="Tipologia">
                       {d.tipo_nome || 'Altro documento'}
                       {d.sottotipo ? ` · ${d.sottotipo.charAt(0)}${d.sottotipo.slice(1).toLowerCase()}` : ''}

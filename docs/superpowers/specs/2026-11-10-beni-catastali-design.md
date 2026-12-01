@@ -5,8 +5,8 @@ Data: 2026-11-10 · aggiornata il 2026-11-12 (collegamenti), il 2026-11-13
 (perimetro ristretto ai beni; relazione unica; raggruppamenti ad albero) e
 aggiornata il 2026-11-25 (fase 3 fatta; decisioni sulla fase 4, divisa in
 4a/4b/4c).
-Stato: fasi 1, 2a, 2b, 3 e 4a rilasciate (4a il 2026-11-27); prossima la
-fase 4b (documenti sui raggruppamenti, interfaccia completa).
+Stato: fasi 1, 2a, 2b, 3, 4a e 4b rilasciate (4b il 2026-12-01); prossima la
+fase 4c (selettore unico, "applica a tutti").
 
 ## Perimetro
 
@@ -142,9 +142,9 @@ immo_raggruppamenti (id, tipo, nome, padre_id → immo_raggruppamenti nullable,
 - **Controlli per tipo** (avvisi, non blocchi): `FONDO`, avviso se
   contiene unità che non sono fabbricati rurali.
 - **Archiviare** è l'azione normale (`attivo = false`): il ramo sparisce
-  dall'albero e dal selettore ma resta con figli, relazioni e documenti;
+  dall'albero e dal selettore (nulla si sposta sotto di lui) ma resta con figli, relazioni e documenti;
   si può riattivare. **Cancellare** è l'eccezione (decisione dell'utente del
-  2026-11-25): si può solo se il ramo non ha relazioni né documenti; i figli
+  2026-11-25): si può solo se il ramo non ha relazioni, documenti né scadenze; i figli
   (beni e rami) salgono al padre del ramo cancellato. Si chiede conferma
   mostrando cosa sale.
 - **Spostare** un bene o un ramo = cambiarne il padre (anche "nessuno").
@@ -306,7 +306,8 @@ personali (verificato con l'Archivio Fiscale il 2026-11-27, issue #5):
   migrazione.
 - Sul **bene**: le tipologie di oggi (visura, planimetria, APE…).
 - Sul **ramo**: libretto della caldaia centralizzata, conformità impianti
-  comuni, titoli edilizi dell'edificio, estratto di mappa del fondo, altro.
+  comuni, titoli edilizi dell'edificio, agibilità, polizza fabbricato, CDU,
+  estratto di mappa del fondo, altro.
   Le tipologie dichiarano su quali `entity_type` valgono.
 - Sulla **relazione**: atto di provenienza (diritto reale), contratto di
   comodato o di affitto agrario (godimento), delega al terzo responsabile
@@ -432,7 +433,9 @@ Ogni fase si rilascia da sola.
      di `PARTE_DI_FONDO` in rami `FONDO`; interfaccia minima: albero
      `/raggruppamenti`, scheda del ramo con figli e relazioni, percorso del
      ramo e relazioni ereditate sulla scheda del bene.
-   - **4b, interfaccia completa**: documenti sui rami (tipologie per
+   - **4b, interfaccia completa** (fatta il 2026-12-01; piano
+     `docs/superpowers/plans/2026-11-27-beni-fase4b-documenti-interfaccia.md`;
+     l'avviso `FONDO`, issue #6, resta da decidere): documenti sui rami (tipologie per
      `entity_type`), documenti dei rami antenati sulla scheda del bene,
      relazioni ereditate sulla scheda del ramo, rifiniture dell'albero.
    - **4c, selettore e applica a tutti**: selettore unico di beni e rami

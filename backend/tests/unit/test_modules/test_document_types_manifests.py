@@ -57,10 +57,15 @@ def test_immobili_types():
     assert set(types) == IMMOBILI_CODES
     # Deeds and agrarian leases also attach to a relation (a right, a tenancy).
     both = {"ATTO_PROVENIENZA", "CONTRATTO_AFFITTO_AGRARIO"}
+    # Documents of shared parts also go on a raggruppamento.
+    anche_raggruppamento = {"LIBRETTO_IMPIANTO", "CONFORMITA_IMPIANTO", "TITOLO_EDILIZIO", "AGIBILITA",
+                            "POLIZZA_FABBRICATO", "ESTRATTO_MAPPA", "CDU", "ALTRO_IMMOBILE"}
     only_relation = {"CONTRATTO_COMODATO", "DELEGA_TERZO_RESPONSABILE"}
     for codice, t in types.items():
         if codice in both:
             assert t["entity_types"] == ["IMMOBILE", "RELAZIONE"]
+        elif codice in anche_raggruppamento:
+            assert t["entity_types"] == ["IMMOBILE", "RAGGRUPPAMENTO"]
         elif codice in only_relation:
             assert t["entity_types"] == ["RELAZIONE"]
         else:

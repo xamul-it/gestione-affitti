@@ -283,7 +283,12 @@ def relazioni_del_bene(db: Session, tenant_schema: Optional[str], bene_id: int,
 
 
 def relazioni_del_raggruppamento(db: Session, tenant_schema: Optional[str], raggruppamento_id: int,
-                                 solo_correnti: bool = False) -> Dict[str, List[dict]]:
-    """Own relations of a ramo, grouped by family."""
-    righe = [RelazioneEffettiva(r, t, None) for r, t in _relazioni_di(db, [(ENTITY_TYPE_RAMO, raggruppamento_id)])]
+                                 solo_correnti: bool = False,
+                                 antenati_visibili: Optional[set] = None) -> Dict[str, List[dict]]:
+    """Own relations of a ramo plus those of the rami above it (with provenienza), grouped by family.
+    antenati_visibili: ids of the ancestors whose relations may be read (None = all)."""
+    sopra = {r.id: r for r in antenati(db, raggruppamento_id)
+             if r.id != raggruppamento_id and (antenati_visibili is None or r.id in antenati_visibili)}
+    oggetti = [(ENTITY_TYPE_RAMO, rid) for rid in (raggruppamento_id, *sopra)]
+    righe = [RelazioneEffettiva(r, t, sopra.get(r.entity_id)) for r, t in _relazioni_di(db, oggetti)]
     return _per_famiglia(db, righe, solo_correnti)

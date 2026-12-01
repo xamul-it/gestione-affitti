@@ -11,7 +11,12 @@ vi.mock('../../services/immobiliAPI', () => ({
   raggruppamentiAPI: { getAll: vi.fn() },
 }));
 vi.mock('../../../../core/components/Documenti/DocumentiPanel', () => ({
-  default: ({ entityType, entityId }) => <div>Pannello documenti {entityType} {entityId}</div>,
+  default: ({ entityType, entityId, title, readOnly, nascondiSeVuoto, azioneExtra, headingLevel }) => (
+    <div>
+      <span>Pannello documenti {entityType} {entityId}</span>
+      {readOnly && nascondiSeVuoto && headingLevel === 4 && <p data-testid="documenti-ramo">{title} {azioneExtra}</p>}
+    </div>
+  ),
 }));
 vi.mock('./VariazioniCatastali', () => ({ default: ({ beneId }) => <div>Variazioni {beneId}</div> }));
 vi.mock('./CollegamentiSection', () => ({ default: ({ beneId, bene }) => <div>Collegamenti {beneId} {bene.tipo_bene}</div> }));
@@ -148,5 +153,23 @@ describe('BeneScheda', () => {
     fireEvent.click(sposta);
     fireEvent.click(await screen.findByRole('button', { name: 'Annulla' }));
     expect(sposta).toHaveFocus();
+  });
+
+  it('shows the documents of the rami above, nearest first, read-only, archived ones too', async () => {
+    beniAPI.getById.mockResolvedValue({ data: { id: 5, tipo_bene: 'UNITA', raggruppamento_id: 2, percorso: [
+      { id: 1, nome: 'Complesso Forlì', tipo: 'COMPLESSO', attivo: false }, { id: 2, nome: 'Edificio A', tipo: 'EDIFICIO' }] } });
+    renderAt('/beni/5');
+    const pannelli = await screen.findAllByTestId('documenti-ramo');
+    expect(pannelli.map((p) => p.textContent)).toEqual([
+      'Documenti di Edificio A Gestisci nel raggruppamento', 'Documenti di Complesso Forlì Gestisci nel raggruppamento']);
+    expect(pannelli.map((p) => within(p).getByRole('link').getAttribute('href'))).toEqual(['/raggruppamenti/2', '/raggruppamenti/1']);
+    expect(within(pannelli[0]).getByRole('link')).toHaveAccessibleName('Gestisci nel raggruppamento Edificio A');
+    expect(screen.getByText('Pannello documenti RAGGRUPPAMENTO 1')).toBeInTheDocument();
+  });
+
+  it('a bene outside any ramo has only its own documents', async () => {
+    renderAt('/beni/5');
+    await screen.findByText('Pannello documenti IMMOBILE 5');
+    expect(screen.queryByTestId('documenti-ramo')).not.toBeInTheDocument();
   });
 });

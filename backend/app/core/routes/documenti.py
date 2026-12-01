@@ -258,7 +258,7 @@ def _legacy_tipo_codice(db: Session, tipo_documento: str, entity_type: EntityTyp
 
 @router.post("/upload", response_model=DocumentoOut, status_code=status.HTTP_201_CREATED)
 async def upload_documento(
-    files: Optional[List[UploadFile]] = File(None),
+    files: List[UploadFile] = File(default=[]),  # Optional[List] rejects every body on FastAPI 0.104
     file: Optional[UploadFile] = File(None),
     entity_type: EntityType = Form(...),
     entity_id: int = Form(...),
