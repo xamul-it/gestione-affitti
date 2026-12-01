@@ -1,8 +1,8 @@
 """
 Parsed representation of an Agenzia delle Entrate catasto visura.
 
-Fabbricati and terreni are kept apart so terreni import can be added later
-without reshaping the fabbricati flow (only counted for now).
+Fabbricati and terreni are kept apart: a terreno has no category or rendita
+but one or more portions, each with quality, class, surface and incomes.
 """
 from dataclasses import dataclass, field
 from datetime import date
@@ -64,13 +64,43 @@ class FabbricatoParsed:
 
 
 @dataclass
+class PorzioneParsed:
+    porzione: Optional[str]  # None for a parcel that is not divided
+    qualita: str
+    classe: Optional[str]
+    superficie_mq: int
+    reddito_dominicale: Optional[Decimal]
+    reddito_agrario: Optional[Decimal]
+    deduzioni: Optional[str]  # codes without the legend letter, sorted: "AF, AM, CF3"
+
+
+@dataclass
+class TerrenoParsed:
+    comune: str
+    codice_catastale_comune: str
+    provincia: Optional[str]
+    sezione: Optional[str]
+    foglio: str
+    particella: str
+    denominatore: Optional[str]
+    subalterno: Optional[str]
+    partita: Optional[str]
+    porzioni: List[PorzioneParsed]
+    intestati: List[IntestatoParsed] = field(default_factory=list)
+
+    @property
+    def superficie_mq(self) -> int:
+        return sum(p.superficie_mq for p in self.porzioni)
+
+
+@dataclass
 class VisuraParsed:
     formato: FormatoVisura
     numero: str
     data: date
     soggetto_cf: Optional[str]
     fabbricati: List[FabbricatoParsed]
-    terreni_count: int
+    terreni_count: int  # blocks of terreni found, read or not
     warnings: List[str] = field(default_factory=list)
     # Totals declared by the visura, checked by verifica_totali (None = not declared).
     fabbricati_dichiarati: Optional[int] = None
@@ -79,3 +109,8 @@ class VisuraParsed:
     immobili_dichiarati: Optional[int] = None  # fabbricati + terreni
     rendita_dichiarata: Optional[Decimal] = None
     errori: List[str] = field(default_factory=list)  # incomplete reading: blocks the import
+    # Terreni read (compact analitica only); all or none: one unreadable parcel leaves the list empty.
+    terreni: List[TerrenoParsed] = field(default_factory=list)
+    terreni_reddito_dominicale_dichiarato: Optional[Decimal] = None
+    terreni_reddito_agrario_dichiarato: Optional[Decimal] = None
+    terreni_superficie_dichiarata: Optional[int] = None

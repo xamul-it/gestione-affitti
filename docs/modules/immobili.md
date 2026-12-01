@@ -229,10 +229,20 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   non coincidono l'import si ferma con un errore che dice cosa manca (422
   "Lettura incompleta…"), senza importare nulla. Un totale non scritto in
   visura non si controlla. Nessun immobile letto è sempre un errore.
-- **Terreni**: contati e segnalati con un avviso, senza bloccare i fabbricati;
-  anche un loro numero diverso da quello dichiarato è solo un avviso. Una
-  visura di soli terreni dà un errore chiaro ("l'import dei terreni non è
-  ancora disponibile").
+- **Terreni** (`parser_terreni.py`): si leggono dall'analitica compatta
+  (l'unica con un campione); nelle altre impaginazioni sono solo contati con
+  un avviso. Particella intera (qualità, classe, superficie, redditi in euro,
+  lire ignorate, deduzioni) o divisa in porzioni (tabella a colonne: le
+  colonne si ricavano dalle posizioni della riga "Porzione", la qualità di
+  più parole va a capo sopra e sotto l'etichetta). Deduzioni senza la lettera
+  della legenda e ordinate (`AF, AM, CF3`); particella `30/2` → denominatore
+  `2`. Controlli: porzioni contro i totali della particella, numero di
+  terreni, redditi e superficie contro il "Totale generale", intestati per
+  gruppo di terreni. **Tutti o nessuno**: un terreno illeggibile o un totale
+  diverso lascia fuori i terreni di quella visura con un avviso ("I terreni di
+  questa visura non vengono importati"), i fabbricati si importano lo stesso.
+  Una visura di soli terreni si legge; se i terreni non si leggono è un
+  errore.
 - Proposta di modifiche da confermare: anagrafiche da aggiungere, unità da
   aggiungere o aggiornare (campo per campo), diritti da aggiungere.
 - Abbinamento: soggetto per codice fiscale; senza CF, una riga con la data
