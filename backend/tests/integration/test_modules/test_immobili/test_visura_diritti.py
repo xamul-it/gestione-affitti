@@ -512,3 +512,73 @@ def test_permessi_import_uguali_nei_due_ingressi():
     from immobili.services.lettura_documenti import caricamento
     assert set(caricamento.PERMESSI_VISURA) == set(rotte.REQUIRED_PERMISSIONS)
     assert {"immobile.view", "soggetto.view"} <= set(rotte.REQUIRED_PERMISSIONS)
+
+
+# --- code review of 4c-1 ---------------------------------------------------------------
+
+def test_chiusura_legata_con_data_di_oggi(pg_session):
+    """A relation closed today is still open today: the new right of the same soggetto would be refused."""
+    oggi = date.today()
+    _importa(pg_session, _visura("T000001/2017", date(2017, 5, 10), [_intestato(ROSSI, "Proprieta' per 1/2")]))
+    nuova = lambda: _visura("T000002/2026", oggi, [_intestato(ROSSI, "Proprieta' per 1/1")])  # noqa: E731
+
+    def con_oggi(client):
+        client.unita[0].diritti[0].selezionato = True
+        client.unita[0].chiusure[0].data_fine = oggi
+    with pytest.raises(VisuraImportError, match="deve precedere oggi"):
+        _importa(pg_session, nuova(), con_oggi)
+
+
+def test_diritto_superato_con_data_di_oggi(pg_session):
+    _importa(pg_session, _visura("T000002/2026", date.today(), [_intestato(NERI, "Usufrutto per 1/1")]))
+    with pytest.raises(VisuraImportError, match="deve precedere oggi"):
+        _importa(pg_session, VECCHIA(), _seleziona_superato(date.today()))
+
+
+def test_righe_unite_con_atti_diversi_senza_data():
+    from immobili.services.visura_import_service import _unisci_intestati
+    uniti = _unisci_intestati([
+        _con_atto(_intestato(ROSSI, "Proprieta' per 1/2"), date(2005, 1, 1)),
+        _con_atto(_intestato(ROSSI, "Proprieta' per 1/4"), date(2020, 1, 1)),
+    ])
+    assert uniti[0].atto_data is None
+    assert "01/01/2005" in uniti[0].atto_testo and "01/01/2020" in uniti[0].atto_testo
+    stessi = _unisci_intestati([
+        _con_atto(_intestato(ROSSI, "Proprieta' per 1/2"), date(2020, 1, 1)),
+        _con_atto(_intestato(ROSSI, "Proprieta' per 1/2"), date(2020, 1, 1)),
+    ])
+    assert (stessi[0].atto_data, stessi[0].tipo_diritto.name, stessi[0].quota) == (date(2020, 1, 1), "PROPRIETARIO", (2, 2))
+
+
+def test_anagrafica_ambigua_non_riselezionata(pg_session):
+    _importa(pg_session, NUOVA())
+    _verdi(pg_session)
+    _verdi(pg_session)
+    vecchia = lambda: _visura("T000001/2017", date(2017, 5, 10), [  # noqa: E731
+        _intestato(SENZA_CF, "Usufrutto per 1/1", nascita=date(1940, 2, 3)),
+        _intestato(BIANCHI, "Nuda proprieta' per 1/1"),
+    ])
+
+    def scegli(client):
+        d = next(x for x in client.unita[0].diritti if x.nominativo == "VERDI Carla")
+        d.selezionato, d.data_fine = True, date(2020, 6, 30)
+    with pytest.raises(VisuraImportError, match="VERDI Carla corrisponde a più anagrafiche"):
+        _importa(pg_session, vecchia(), scegli)
+    assert pg_session.query(SoggettoAnagrafico).filter_by(cognome="VERDI").count() == 2
+
+
+def test_relazione_sparita_dopo_anteprima(pg_session, monkeypatch):
+    _importa(pg_session, VECCHIA())
+
+    def sparita(self, relazione_id, **campi):
+        raise LookupError("Relazione non trovata")
+    monkeypatch.setattr("app.core.platform_services.relazione_service.RelazioneService.aggiorna", sparita)
+    with pytest.raises(VisuraImportError, match="ricarica la visura"):
+        _importa(pg_session, _nuova())
+
+
+def test_storico_gia_registrato_non_riproposto(pg_session):
+    _importa(pg_session, NUOVA())
+    _importa(pg_session, VECCHIA(), _seleziona_superato(date(2020, 6, 30)))
+    rossi = next(d for d in build_proposal(pg_session, VECCHIA()).unita[0].diritti if d.nominativo == "ROSSI Mario")
+    assert (rossi.azione, rossi.superato) == ("invariato", False)

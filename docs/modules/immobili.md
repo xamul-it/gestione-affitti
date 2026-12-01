@@ -251,7 +251,14 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   obbligatoria tra la data di questa visura e quella più recente. I diritti
   più recenti non danno l'avviso "presente a sistema ma non in visura".
   Un'anagrafica da creare che compare solo in diritti superati parte
-  deselezionata e si seleziona da sé scegliendo uno di quei diritti.
+  deselezionata e si seleziona da sé scegliendo uno di quei diritti (non se
+  è ambigua: più anagrafiche con lo stesso nome e nascita; i suoi diritti
+  partono deselezionati e selezionarli senza crearla è un errore). La data
+  di fine di un diritto superato deve precedere oggi (chiuso oggi
+  risulterebbe ancora aperto). Un diritto già registrato come storico (stesso
+  soggetto e tipo, chiuso) non viene riproposto.
+- Righe unite: la data dell'atto resta solo se tutte le righe ne hanno una
+  sola uguale; 1/2 + 1/2 di comproprietà diventa proprietà 2/2.
 - I diritti entrano come relazioni dei diritti reali (`core_relazioni`), non
   più come proprietari: comproprietario e proprietario sono entrambi
   `proprieta`, con la quota. La quota è quella scritta in visura come
@@ -273,7 +280,7 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   visura e non anteriore all'inizio del diritto. La chiusura di un soggetto
   che riceve un nuovo diritto nella stessa visura (quota cambiata, nuda
   proprietà che diventa piena) segue la selezione del nuovo diritto: tutte e
-  due o nessuna. Un diritto iniziato dopo la data della visura (inserito a
+  due o nessuna, e la sua data di fine deve precedere oggi. Un diritto iniziato dopo la data della visura (inserito a
   mano) non si chiude: solo un avviso. Le chiusure si eseguono prima delle
   creazioni, nella stessa transazione, con una proposta ancora valida (le
   relazioni cambiate dall'anteprima danno "ricarica la visura"). Nella

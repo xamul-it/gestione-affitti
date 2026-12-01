@@ -15,6 +15,7 @@ Matching rules (spec docs/superpowers/specs/2026-10-30-import-visure-catastali-d
   diritti_reali family; co-owner and owner are both 'proprieta')
 """
 import dataclasses
+from datetime import date
 import io
 import logging
 import re
@@ -247,6 +248,7 @@ def _build_soggetti(db: Session, visura: VisuraParsed, avvisi: List[str]
                 data_nascita=i.data_nascita,
                 luogo_nascita=i.luogo_nascita,
                 campi_da_completare=campi,
+                ambiguo=ambiguo,
                 selezionato=not ambiguo,
             )
             proposte.append(p)
@@ -275,6 +277,12 @@ def _diritti_esistenti(db: Session, unita_id: int) -> List[Tuple[dict, int]]:
     return [(r, r["soggetto_id"]) for r in righe]
 
 
+def _diritti_storici(db: Session, unita_id: int) -> set:
+    """(soggetto_id, tipo) of the rights of a unit already closed: an older visura does not propose them again."""
+    righe = relazioni_del_bene(db, None, unita_id)["diritti_reali"]
+    return {(r["soggetto_id"], r["tipo"]) for r in righe if r["data_fine"] is not None and r["data_fine"] < date.today()}
+
+
 def _frazione(numeratore: Optional[int], denominatore: Optional[int]) -> Optional[Fraction]:
     return Fraction(numeratore, denominatore) if numeratore and denominatore else None
 
@@ -299,14 +307,22 @@ def _unisci_intestati(intestati: List[IntestatoParsed]) -> List[IntestatoParsed]
             uniti.append(righe[0])
             continue
         quota = None
+        tipo = righe[0].tipo_diritto
         if all(r.quota for r in righe):
             den = lcm(*(d for _, d in (r.quota for r in righe)))
             num = sum(n * (den // d) for n, d in (r.quota for r in righe))
             # A share above the whole or beyond the DB integers is not a share: left to the user.
             if num <= den <= QUOTA_MAX:
                 quota = (num, den)
+                if num == den and tipo == TipoDiritto.COMPROPRIETARIO:
+                    tipo = TipoDiritto.PROPRIETARIO
+        # One deed date only when every row derives from the same date; the texts are kept.
+        date_atti = {r.atto_data for r in righe}
+        testi_atti = list(dict.fromkeys(r.atto_testo for r in righe if r.atto_testo))
         uniti.append(dataclasses.replace(
-            righe[0], quota=quota, diritto_testo=" + ".join(r.diritto_testo for r in righe),
+            righe[0], quota=quota, tipo_diritto=tipo, diritto_testo=" + ".join(r.diritto_testo for r in righe),
+            atto_data=date_atti.pop() if len(date_atti) == 1 else None,
+            atto_testo=" + ".join(testi_atti) or None,
         ))
     return uniti
 
@@ -457,6 +473,7 @@ def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
 
         diritti: List[DirittoProposta] = []
         esistenti = _diritti_esistenti(db, existing.id) if existing is not None else []
+        storici = _diritti_storici(db, existing.id) if existing is not None and piu_recente is not None else set()
         visti = set()
         atti: Dict[Tuple[str, TipoDiritto], IntestatoParsed] = {}  # rows of the new rights
         quote_cambiate: List[Tuple[dict, DirittoProposta]] = []
@@ -490,6 +507,8 @@ def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
                             if piu_recente is None and not _iniziato_dopo(d, visura.data):
                                 azione, cambiata = "crea", d
                         break
+            if azione == "crea" and piu_recente is not None and (sp.soggetto_id, tipo_rel) in storici:
+                azione = "invariato"  # already on file as history
             superato = azione == "crea" and piu_recente is not None
             proposta_diritto = DirittoProposta(
                 soggetto_key=sp.key,
@@ -551,11 +570,15 @@ def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
             avvisi=avvisi,
         ))
 
-    # Someone who appears only in superseded rights is not created unless the user asks for it.
+    # Someone who appears only in superseded rights is not created unless the user asks for it; the
+    # rights of an ambiguous person are not written by default (no anagrafica to put them on).
     for s in soggetti:
         suoi = [d for u in unita for d in u.diritti if d.soggetto_key == s.key]
         if s.azione == "crea" and suoi and all(d.superato for d in suoi):
             s.selezionato = False
+        if s.ambiguo:
+            for d in suoi:
+                d.selezionato = False
 
     return VisuraProposta(
         formato=visura.formato,
@@ -638,7 +661,7 @@ def merge_client_choices(server: VisuraProposta, client: VisuraProposta) -> Visu
     soggetti = {s.key: s for s in server.soggetti}
     for u in server.unita:
         for d in u.diritti:
-            if u.selezionato and d.selezionato and d.superato:
+            if u.selezionato and d.selezionato and d.superato and not soggetti[d.soggetto_key].ambiguo:
                 soggetti[d.soggetto_key].selezionato = True
     return server
 
@@ -691,9 +714,17 @@ def _validate(db: Session, proposta: VisuraProposta) -> Dict[str, UnitaImmobilia
         if s.azione != "crea" and (s.soggetto_id is None or db.get(SoggettoAnagrafico, s.soggetto_id) is None):
             raise VisuraImportError(f"Anagrafica {s.nominativo} non più presente: ricarica la visura")
     existing: Dict[str, UnitaImmobiliare] = {}
+    soggetti = {s.key: s for s in proposta.soggetti}
     for u in proposta.unita:
         if not u.selezionato:
             continue
+        for d in u.diritti:
+            s = soggetti.get(d.soggetto_key)
+            if d.selezionato and d.azione == "crea" and s is not None and s.ambiguo and not s.selezionato:
+                raise VisuraImportError(
+                    f"{d.nominativo} corrisponde a più anagrafiche esistenti: registra il suo diritto dalla "
+                    "scheda dell'immobile scegliendo l'anagrafica giusta, oppure seleziona la creazione di una nuova"
+                )
         for d in u.diritti:
             if d.selezionato and d.superato:
                 _valida_fine_superato(d, proposta.data_visura, u.data_visura_piu_recente)
@@ -722,6 +753,9 @@ def _valida_fine_superato(d: DirittoProposta, dal, al) -> None:
             f"La data di fine del diritto superato di {d.nominativo} deve essere "
             f"tra il {dal.strftime('%d/%m/%Y')} e il {al.strftime('%d/%m/%Y')}"
         )
+    if d.data_fine >= date.today():
+        # A relation ending today still counts as open today (shares, rights in force).
+        raise VisuraImportError(f"La data di fine del diritto superato di {d.nominativo} deve precedere oggi")
 
 
 def _valida_chiusura(ch: ChiusuraProposta, data_visura) -> None:
@@ -732,6 +766,9 @@ def _valida_chiusura(ch: ChiusuraProposta, data_visura) -> None:
         raise VisuraImportError(
             f"La data di fine per {diritto} non può essere successiva alla visura del {data_visura.strftime('%d/%m/%Y')}"
         )
+    if ch.soggetto_key and ch.data_fine >= date.today():
+        # Ending today it would still be open today, next to the new right of the same soggetto.
+        raise VisuraImportError(f"La data di fine per {diritto} deve precedere oggi: il nuovo diritto è aperto da oggi")
     if ch.data_inizio and ch.data_fine < ch.data_inizio:
         raise VisuraImportError(
             f"La data di fine per {diritto} non può precedere l'inizio del diritto "
@@ -912,6 +949,8 @@ def apply_proposal(
         for path in saved_files:
             file_storage.delete_file(path, tenant_schema)
         logger.exception("Import visura %s fallito: rollback eseguito", proposta.numero_visura)
+        if isinstance(exc, LookupError):
+            raise VisuraImportError(STALE_MSG) from exc
         if isinstance(exc, ValueError) and not isinstance(exc, VisuraImportError):
             # Rules of the relations (e.g. two open rights of the same soggetto): shown to the user.
             raise VisuraImportError(str(exc)) from exc

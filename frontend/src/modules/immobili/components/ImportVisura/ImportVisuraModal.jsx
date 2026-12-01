@@ -59,6 +59,15 @@ const formatValue = (v) => (v === null || v === undefined || v === '' ? '—' : 
 // ISO date (YYYY-MM-DD) as dd/mm/yyyy, without going through a timezone.
 const formatData = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 
+// Yesterday as YYYY-MM-DD in local time: a right ending today would still be open today.
+const ieri = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const minData = (a, b) => (a && b ? (a < b ? a : b) : a || b);
+
 const quotaLabel = (x) => (x.quota_numeratore != null ? ` ${x.quota_numeratore}/${x.quota_denominatore}` : '');
 
 const MOTIVI_CHIUSURA = { assente: 'non più indicato nella visura', quota_cambiata: 'quota cambiata' };
@@ -115,7 +124,7 @@ function DirittiList({ unita, dataVisura, onToggle, onDataFine }) {
                   label={`${d.nominativo}: ${TIPO_DIRITTO_LABELS[d.tipo_diritto] || d.tipo_diritto}${quotaLabel(d)}`}
                   value={d.data_fine}
                   min={dataVisura}
-                  max={unita.data_visura_piu_recente}
+                  max={minData(unita.data_visura_piu_recente, ieri())}
                   onChange={(v) => onDataFine(idx, v)}
                 />
               )}
@@ -161,7 +170,7 @@ function ChiusureList({ unita, dataVisura, onChange }) {
                   label={label}
                   value={c.data_fine}
                   min={c.data_inizio}
-                  max={dataVisura}
+                  max={legata ? minData(dataVisura, ieri()) : dataVisura}
                   onChange={(v) => onChange(idx, { data_fine: v })}
                 />
               )}
@@ -396,7 +405,7 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
     return {
       ...p,
       soggetti: d.superato && selezionato
-        ? p.soggetti.map((s) => (s.key === d.soggetto_key ? { ...s, selezionato: true } : s))
+        ? p.soggetti.map((s) => (s.key === d.soggetto_key && !s.ambiguo ? { ...s, selezionato: true } : s))
         : p.soggetti,
       unita: p.unita.map((u) => (u.key !== key ? u : {
         ...u,

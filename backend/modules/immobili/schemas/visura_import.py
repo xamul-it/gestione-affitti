@@ -28,6 +28,7 @@ class SoggettoProposta(BaseModel):
     data_nascita: Optional[date] = None
     luogo_nascita: Optional[str] = None
     campi_da_completare: List[str] = []
+    ambiguo: bool = False  # no CF and several anagrafiche match: none is used, nothing created by default
     selezionato: bool = True
 
 
