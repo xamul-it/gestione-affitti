@@ -58,6 +58,7 @@ class RaggruppamentoDettaglio(RamoBase):
     percorso: List[PassoPercorso]
     figli: List[RamoBase]
     beni: List[BeneNelRamo]
+    cancellabile: bool  # no relations, documents or deadlines
 
 
 class RaggruppamentoCancellato(BaseModel):

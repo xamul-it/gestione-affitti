@@ -56,7 +56,8 @@ def _destinazione(db: Session, raggruppamento_id: Optional[int]) -> Optional[Rag
     ramo = db.get(Raggruppamento, raggruppamento_id)
     if ramo is None:
         raise LookupError(f"Raggruppamento {raggruppamento_id} inesistente")
-    if not ramo.attivo:
+    # An active ramo under an archived one is hidden too.
+    if any(not r.attivo for r in antenati(db, raggruppamento_id)):
         raise ValueError(ARCHIVIATO)
     return ramo
 
@@ -120,6 +121,8 @@ def discendenti_ids(db: Session, raggruppamento_id: int) -> set[int]:
 
 
 def sposta_raggruppamento(db: Session, ramo: Raggruppamento, padre_id: Optional[int]) -> Raggruppamento:
+    # One move at a time per tenant: two crossed moves could each pass the check and make a cycle.
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext('immo_raggruppamenti'), hashtext(current_schema()))"))
     if padre_id is not None and padre_id in discendenti_ids(db, ramo.id):
         raise ValueError(CICLO)
     _destinazione(db, padre_id)

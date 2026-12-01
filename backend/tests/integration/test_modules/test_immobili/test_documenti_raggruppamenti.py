@@ -103,3 +103,14 @@ def test_delete_ramo_con_scadenza_annullata(ctx):
     client, db, ramo = ctx
     _scadenza(db, ramo, StatoScadenza.CANCELLATA)
     assert client.delete(f"/api/v1/raggruppamenti/{ramo.id}").status_code == 204
+
+
+def test_cancellabile(ctx):
+    """A superseded document counts too: the history stays."""
+    client, db, ramo = ctx
+    url = f"/api/v1/raggruppamenti/{ramo.id}"
+    assert client.get(url).json()["cancellabile"] is True
+    doc_id = _upload(client, ramo, "AGIBILITA").json()["id"]
+    db.get(Documento, doc_id).stato = "SOSTITUITO"
+    db.flush()
+    assert client.get(url).json()["cancellabile"] is False
