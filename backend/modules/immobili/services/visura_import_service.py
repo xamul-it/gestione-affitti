@@ -280,6 +280,9 @@ def _testo_quota(numeratore: Optional[int], denominatore: Optional[int]) -> str:
     return f"{numeratore}/{denominatore}" if numeratore is not None and denominatore else "-"
 
 
+QUOTA_MAX = 2**31 - 1
+
+
 def _unisci_intestati(intestati: List[IntestatoParsed]) -> List[IntestatoParsed]:
     """One row per soggetto and relation type: a visura may list the same right twice (1/2 + 1/4 by
     different titles). Shares are added as written, on the common denominator (least common multiple
@@ -295,7 +298,10 @@ def _unisci_intestati(intestati: List[IntestatoParsed]) -> List[IntestatoParsed]
         quota = None
         if all(r.quota for r in righe):
             den = lcm(*(d for _, d in (r.quota for r in righe)))
-            quota = (sum(n * (den // d) for n, d in (r.quota for r in righe)), den)
+            num = sum(n * (den // d) for n, d in (r.quota for r in righe))
+            # A share above the whole or beyond the DB integers is not a share: left to the user.
+            if num <= den <= QUOTA_MAX:
+                quota = (num, den)
         uniti.append(dataclasses.replace(
             righe[0], quota=quota, diritto_testo=" + ".join(r.diritto_testo for r in righe),
         ))
@@ -387,7 +393,8 @@ def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
             if n_righe > 1:
                 avvisi.append(
                     f"{n_righe} righe di {tipo_rel.replace('_', ' ')} per {i.nominativo} "
-                    f"unite in un'unica quota {_testo_quota(*i.quota) if i.quota else '-'}"
+                    + (f"unite in un'unica quota {_testo_quota(*i.quota)}" if i.quota else
+                       "unite senza quota: le quote superano l'intero o non sono tutte indicate, da verificare")
                 )
             azione = "crea"
             if sp.soggetto_id is not None:
@@ -512,7 +519,11 @@ def merge_client_choices(server: VisuraProposta, client: VisuraProposta) -> Visu
     client_unita = {u.key: u for u in client.unita}
     for u in server.unita:
         c = client_unita.get(u.key)
-        if c is None or (c.azione, c.unita_id) != (u.azione, u.unita_id):
+        if c is None or (c.azione, c.unita_id, c.data_visura_piu_recente) != \
+                (u.azione, u.unita_id, u.data_visura_piu_recente):
+            raise VisuraImportError(STALE_MSG)
+        stato_client = {(d.soggetto_key, d.tipo_diritto): (d.azione, d.superato) for d in c.diritti}
+        if stato_client != {(d.soggetto_key, d.tipo_diritto): (d.azione, d.superato) for d in u.diritti}:
             raise VisuraImportError(STALE_MSG)
         u.selezionato = c.selezionato
         if u.azione == "crea":

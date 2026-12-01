@@ -245,3 +245,36 @@ def test_ente_senza_cf_resta_un_ente(pg_session):
     visura = _visura("T000005/2025", date(2025, 3, 1), [_intestato(("COMUNE DI PROVA", None), "Proprieta' per 1/1")])
     s = build_proposal(pg_session, visura).soggetti[0]
     assert (s.persona_giuridica, s.ragione_sociale) == (True, "COMUNE DI PROVA")
+
+
+# --- choices on a proposal that changed meanwhile, absurd shares --------------------
+
+def test_superato_cambiato_dopo_anteprima(pg_session):
+    from immobili.services.visura_import_service import STALE_MSG
+    _importa(pg_session, NUOVA())
+    client = build_proposal(pg_session, VECCHIA())
+    # As seen before the newer visura was on file (or as a tampered client would send it).
+    client.unita[0].data_visura_piu_recente = None
+    for d in client.unita[0].diritti:
+        d.superato = False
+    with pytest.raises(VisuraImportError, match=STALE_MSG):
+        merge_client_choices(build_proposal(pg_session, VECCHIA()), client)
+
+
+def test_righe_con_somma_oltre_l_intero_senza_quota(pg_session):
+    visura = _visura("T000006/2025", date(2025, 3, 1), [
+        _intestato(ROSSI, "Proprieta' per 3/4"),
+        _intestato(ROSSI, "Proprieta' per 1/2"),
+    ])
+    u = build_proposal(pg_session, visura).unita[0]
+    assert (u.diritti[0].quota_numeratore, u.diritti[0].quota_denominatore) == (None, None)
+    assert any("superano l'intero" in a for a in u.avvisi)
+
+
+def test_righe_con_denominatore_enorme_senza_quota(pg_session):
+    from immobili.services.visura_import_service import _unisci_intestati
+    uniti = _unisci_intestati([
+        _intestato(ROSSI, "Proprieta' per 1/999999937"),
+        _intestato(ROSSI, "Proprieta' per 1/999999929"),
+    ])
+    assert uniti[0].quota is None
