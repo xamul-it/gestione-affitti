@@ -209,7 +209,8 @@ function TerrenoRiga({ terreno: t }) {
   return (
     <>
       <strong>{t.comune} · {terrenoLabel(t)}</strong> · {qualitaLabel(t)} · {haAreCa(t.superficie_mq)}
-      {' '}· R.D. € {formatEuro(t.reddito_dominicale)} · R.A. € {formatEuro(t.reddito_agrario)}
+      {' '}· <abbr title="Reddito dominicale">R.D.</abbr> € {formatEuro(t.reddito_dominicale)}
+      {' '}· <abbr title="Reddito agrario">R.A.</abbr> € {formatEuro(t.reddito_agrario)}
       {t.porzioni.length > 1 ? ` · ${t.porzioni.length} porzioni` : ''}
     </>
   );
@@ -217,6 +218,7 @@ function TerrenoRiga({ terreno: t }) {
 
 // New land parcels by group of intestati: the rights are shown, and chosen, once per group.
 function TerreniNuovi({ terreni, onSeleziona, onToggleDiritto }) {
+  const baseId = useId();
   const gruppi = [];
   terreni.forEach((t) => {
     const g = gruppi.find((x) => x.gruppo === t.gruppo);
@@ -227,18 +229,28 @@ function TerreniNuovi({ terreni, onSeleziona, onToggleDiritto }) {
     <section>
       <div className="visura-section-header">
         <h3>Terreni da aggiungere ({terreni.length})</h3>
-        <Button variant="secondary" size="sm" onClick={() => onSeleziona(terreni.map((t) => t.key), !tutti)}>
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-label={tutti ? 'Deseleziona tutti i terreni' : 'Seleziona tutti i terreni'}
+          onClick={() => onSeleziona(terreni.map((t) => t.key), !tutti)}
+        >
           {tutti ? 'Deseleziona tutti' : 'Seleziona tutti'}
         </Button>
       </div>
-      {gruppi.map(({ gruppo, terreni: righe }) => {
+      {gruppi.map(({ gruppo, terreni: righe }, n) => {
         const keys = righe.map((t) => t.key);
         const nessuno = righe.every((t) => !t.selezionato);
+        const titoloId = `${baseId}-gruppo-${gruppo}`;
+        const quanti = righe.length === 1 ? 'del terreno seguente' : `dei ${righe.length} terreni seguenti`;
         return (
-          <div key={gruppo} className="visura-unit visura-gruppo">
+          <div key={gruppo} className="visura-unit" role="group" aria-labelledby={titoloId}>
+            <p id={titoloId} className="visura-muted visura-gruppo__titolo">
+              {gruppi.length > 1 ? `Terreni con gli stessi intestatari (${n + 1} di ${gruppi.length}) · ` : ''}
+              Intestatari {quanti}
+            </p>
             {righe[0].diritti.length > 0 && (
               <div className="visura-gruppo__intestati">
-                <span className="visura-muted">Intestatari{gruppi.length > 1 ? ` del gruppo ${gruppo + 1}` : ''}:</span>
                 <ul className="visura-diritti">
                   {righe[0].diritti.map((d) => (
                     <li key={`${d.soggetto_key}-${d.tipo_diritto}`}>
@@ -263,7 +275,7 @@ function TerreniNuovi({ terreni, onSeleziona, onToggleDiritto }) {
                   <label className="visura-row">
                     <input
                       type="checkbox"
-                      aria-label={`Seleziona terreno ${terrenoLabel(t)}`}
+                      aria-label={`Seleziona terreno ${t.comune} ${terrenoLabel(t)}`}
                       checked={t.selezionato}
                       onChange={(e) => onSeleziona([t.key], e.target.checked)}
                     />
@@ -828,11 +840,11 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
               <section>
                 <h3>Terreni da aggiornare</h3>
                 {terreniDaAggiornare.map((t) => (
-                  <div key={t.key} className="visura-unit">
+                  <div key={t.key} className="visura-unit" role="group" aria-label={`Terreno ${t.comune} ${terrenoLabel(t)}`}>
                     <label className="visura-row">
                       <input
                         type="checkbox"
-                        aria-label={`Seleziona terreno ${terrenoLabel(t)}`}
+                        aria-label={`Seleziona terreno ${t.comune} ${terrenoLabel(t)}`}
                         checked={t.selezionato}
                         onChange={(e) => updateBene('terreni', t.key, (x) => ({ ...x, selezionato: e.target.checked }))}
                       />

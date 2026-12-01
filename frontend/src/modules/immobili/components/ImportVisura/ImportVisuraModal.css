@@ -396,10 +396,15 @@
   flex-wrap: wrap;
 }
 
+.visura-import .visura-gruppo__titolo {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-small);
+}
+
 .visura-import .visura-gruppo__intestati {
   padding-bottom: var(--space-2);
   margin-bottom: var(--space-2);
-  border-bottom: 1px solid var(--gray-300);
+  border-bottom: 1px solid var(--gray-200);
   font-size: var(--font-size-small);
 }
 
@@ -408,4 +413,13 @@
   margin: 0;
   padding: 0;
   font-size: var(--font-size-small);
+}
+
+.visura-import .visura-terreni > li + li {
+  border-top: 1px solid var(--gray-200);
+}
+
+.visura-import .visura-terreni > li:focus-within {
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+  border-radius: var(--radius-md);
 }

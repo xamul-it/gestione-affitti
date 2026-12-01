@@ -341,8 +341,11 @@ describe('ImportVisuraModal — terreni', () => {
     expect(await screen.findByText('Terreni da aggiungere (3)')).toBeInTheDocument();
     expect(screen.getAllByText('VERDI Carlo: Usufrutto 1/1', { exact: false })).toHaveLength(1);
     expect(screen.getByText(/Carpi · foglio 7 particella 25/)).toBeInTheDocument();
-    expect(screen.getAllByText(/SEMINATIVO 3 · 1 ha 4 a 63 ca · R\.D\. € 64,31 · R\.A\. € 54,04/).length).toBeGreaterThan(0);
+    const riga = screen.getByLabelText('Seleziona terreno Carpi foglio 7 particella 25').closest('label');
+    expect(riga).toHaveTextContent('SEMINATIVO 3 · 1 ha 4 a 63 ca · R.D. € 64,31 · R.A. € 54,04');
+    expect(screen.getAllByTitle('Reddito dominicale').length).toBeGreaterThan(0);
     expect(screen.getByText('Terreni da aggiornare')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /Terreni con gli stessi intestatari \(1 di 2\) · Intestatari dei 2 terreni seguenti/ })).toBeInTheDocument();
     expect(screen.getByText(/AA BOSCO CEDUO 3 a 63 ca; AB PASCOLO/)).toBeInTheDocument();
   });
 
@@ -351,10 +354,10 @@ describe('ImportVisuraModal — terreni', () => {
     visuraImportAPI.apply.mockResolvedValue({ data: { unita_create: [], unita_aggiornate: [], terreni_creati: [1, 2], terreni_aggiornati: [3], soggetti_creati: 0, soggetti_aggiornati: 0, diritti_creati: 2, diritti_chiusi: 0, documenti_allegati: 3 } });
     render(<ImportVisuraModal onClose={() => {}} onImported={() => {}} />);
     await uploadAndAnalyze();
-    fireEvent.click(await screen.findByRole('button', { name: 'Deseleziona tutti' }));
-    expect(screen.getByLabelText('Seleziona terreno foglio 7 particella 25')).not.toBeChecked();
-    fireEvent.click(screen.getByRole('button', { name: 'Seleziona tutti' }));
-    fireEvent.click(screen.getByLabelText('Seleziona terreno foglio 7 particella 68'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Deseleziona tutti i terreni' }));
+    expect(screen.getByLabelText('Seleziona terreno Carpi foglio 7 particella 25')).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Seleziona tutti i terreni' }));
+    fireEvent.click(screen.getByLabelText('Seleziona terreno Carpi foglio 7 particella 68'));
     fireEvent.click(screen.getByLabelText(/VERDI Anna: Nuda proprietà/));
     fireEvent.click(screen.getByRole('button', { name: 'Importa' }));
     await waitFor(() => expect(visuraImportAPI.apply).toHaveBeenCalled());
