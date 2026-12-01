@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Pencil, Plus } from 'lucide-react';
 import { Button } from '../../../../components/UI';
 import { ConfirmDialog } from '../../../../core/components/common/ConfirmDialog';
 import { EmptyState } from '../../../../core/components/common/EmptyState';
 import { LoadingSpinner } from '../../../../core/components/common/LoadingSpinner';
+import DocumentiPanel from '../../../../core/components/Documenti/DocumentiPanel';
+import ScadenzeSection from '../../../../components/Platform/Scadenze/ScadenzeSection';
 import { raggruppamentiAPI } from '../../services/immobiliAPI';
 import { formatApiError } from '../../../../utils/errorHandling';
 import { useToast } from '../../../../core/hooks/useToast';
@@ -27,7 +29,7 @@ function cosaSale(ramo) {
   return `${rami} e ${beni} ${dove}. Se il raggruppamento ha relazioni, documenti o scadenze non si può eliminare: archivialo.`;
 }
 
-/** /raggruppamenti/:id: path, sub-rami, beni and the ramo's own relations (inherited by its beni). */
+/** /raggruppamenti/:id: path, sub-rami, beni, relations (own and from above), documents and deadlines. */
 export default function RaggruppamentoScheda() {
   const { id } = useParams();
   const ramoId = Number(id);
@@ -42,6 +44,7 @@ export default function RaggruppamentoScheda() {
   const [occupato, setOccupato] = useState(false);
   const occupatoRef = useRef(false); // blocks a double click before the re-render
   const spostaRef = useRef(null);
+  const motivoId = useId();
   const toast = useToast();
 
   const carica = useCallback(async () => {
@@ -84,6 +87,7 @@ export default function RaggruppamentoScheda() {
     );
   }
   if (!ramo) return <LoadingSpinner message="Caricamento raggruppamento…" />;
+  const nonCancellabile = ramo.cancellabile === false;
 
   return (
     <div className="immobile-scheda raggruppamenti">
@@ -95,7 +99,7 @@ export default function RaggruppamentoScheda() {
           <p className="scheda-muted">
             {etichettaTipo(ramo.tipo)}{!ramo.attivo && ' · archiviato'}
           </p>
-          <PercorsoRamo percorso={ramo.percorso} ultimoLink={false} />
+          <PercorsoRamo percorso={ramo.percorso.slice(0, -1)} vuoto="Livello più alto" />
         </div>
         <div className="raggruppamento__azioni">
           <Button onClick={() => setModifica(true)} disabled={occupato}><Pencil size={16} aria-hidden="true" /> Modifica</Button>
@@ -112,7 +116,14 @@ export default function RaggruppamentoScheda() {
               setRamo(r.data);
             }, 'Raggruppamento riattivato')}>Riattiva</Button>
           )}
-          <Button variant="danger" disabled={occupato} onClick={() => setElimina(true)}>Elimina</Button>
+          <Button variant="danger" disabled={occupato || nonCancellabile}
+            aria-describedby={nonCancellabile ? motivoId : undefined}
+            onClick={() => setElimina(true)}>Elimina</Button>
+          {nonCancellabile && (
+            <p id={motivoId} className="scheda-muted raggruppamento__motivo">
+              Ha relazioni, documenti o scadenze: si può solo archiviare
+            </p>
+          )}
         </div>
       </header>
 
@@ -173,8 +184,19 @@ export default function RaggruppamentoScheda() {
           creaRelazione={creaRelazione}
           entityType="RAGGRUPPAMENTO"
           famiglie={FAMIGLIE_RAMO}
+          onChange={carica}
         />
-        <p className="scheda-muted">Godimenti e incarichi del raggruppamento valgono per tutti i beni che contiene.</p>
+        <p className="scheda-muted">
+          Godimenti e incarichi del raggruppamento valgono per tutti i beni che contiene. Le relazioni dei
+          raggruppamenti superiori sono in sola lettura.
+        </p>
+      </div>
+
+      <div className="scheda-card">
+        <DocumentiPanel key={ramoId} entityType="RAGGRUPPAMENTO" entityId={ramoId} title="Documenti" onChange={carica} />
+      </div>
+      <div className="scheda-card">
+        <ScadenzeSection key={ramoId} modulo="immobili" entityType="RAGGRUPPAMENTO" entityId={ramoId} />
       </div>
 
       {modifica && (

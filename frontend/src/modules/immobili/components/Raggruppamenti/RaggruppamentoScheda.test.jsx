@@ -11,6 +11,17 @@ vi.mock('../../services/immobiliAPI', () => ({
     getRelazioni: vi.fn(), createRelazione: vi.fn(), create: vi.fn(),
   },
 }));
+vi.mock('../../../../core/components/Documenti/DocumentiPanel', () => ({
+  default: ({ entityType, entityId, readOnly, onChange }) => (
+    <div>
+      Pannello documenti {entityType} {entityId}{readOnly ? ' sola lettura' : ''}
+      <button type="button" onClick={onChange}>documento cambiato</button>
+    </div>
+  ),
+}));
+vi.mock('../../../../components/Platform/Scadenze/ScadenzeSection', () => ({
+  default: ({ modulo, entityType, entityId }) => <div>Scadenze {modulo} {entityType} {entityId}</div>,
+}));
 vi.mock('../BeneScheda/SoggettiSection', () => ({
   default: ({ famiglie }) => <div>Soggetti del ramo {famiglie.join(',')}</div>,
 }));
@@ -100,5 +111,42 @@ describe('RaggruppamentoScheda', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Elimina' }));
     fireEvent.click(screen.getByRole('button', { name: 'Elimina definitivamente' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Il raggruppamento ha relazioni, documenti o scadenze: archivialo');
+  });
+
+  it('has its own documents and deadlines', async () => {
+    renderScheda();
+    expect(await screen.findByText(/Pannello documenti RAGGRUPPAMENTO 2$/)).toBeInTheDocument();
+    expect(screen.getByText('Scadenze immobili RAGGRUPPAMENTO 2')).toBeInTheDocument();
+  });
+
+  it('cannot be deleted when it has a history, and says why', async () => {
+    raggruppamentiAPI.getById.mockResolvedValue({ data: { ...dettaglio, cancellabile: false } });
+    renderScheda();
+    const elimina = await screen.findByRole('button', { name: 'Elimina' });
+    expect(elimina).toBeDisabled();
+    expect(elimina).toHaveAccessibleDescription('Ha relazioni, documenti o scadenze: si può solo archiviare');
+  });
+
+  it('checks again whether it can be deleted after a document changes', async () => {
+    raggruppamentiAPI.getById.mockResolvedValueOnce({ data: { ...dettaglio, cancellabile: false } })
+      .mockResolvedValue({ data: { ...dettaglio, cancellabile: true } });
+    renderScheda();
+    expect(await screen.findByRole('button', { name: 'Elimina' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'documento cambiato' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Elimina' })).toBeEnabled());
+    expect(screen.queryByText(/si può solo archiviare/)).not.toBeInTheDocument();
+  });
+
+  it('the path stops at the parent', async () => {
+    renderScheda();
+    const percorso = await screen.findByRole('navigation', { name: 'Percorso del raggruppamento' });
+    expect(percorso).toHaveTextContent(/^Complesso Forlì$/);
+  });
+
+  it('a root ramo says it is at the top level', async () => {
+    raggruppamentiAPI.getById.mockResolvedValue({ data: { ...dettaglio, padre_id: null, percorso: [dettaglio.percorso[1]] } });
+    renderScheda();
+    const percorso = await screen.findByRole('navigation', { name: 'Percorso del raggruppamento' });
+    expect(percorso).toHaveTextContent('Livello più alto');
   });
 });

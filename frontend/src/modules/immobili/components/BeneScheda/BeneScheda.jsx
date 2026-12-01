@@ -165,6 +165,21 @@ export default function BeneScheda() {
 
       <Sezione id="scheda-documenti">
         <DocumentiPanel key={versione} entityType="IMMOBILE" entityId={beneId} title="Documenti" />
+        {[...ramo.percorso].reverse().map((r) => (
+          <DocumentiPanel
+            key={`${versione}-${r.id}`}
+            entityType="RAGGRUPPAMENTO"
+            entityId={r.id}
+            title={`Documenti di ${r.nome}`}
+            readOnly
+            nascondiSeVuoto
+            azioneExtra={(
+              <Link to={`/raggruppamenti/${r.id}`} aria-label={`Gestisci nel raggruppamento ${r.nome}`}>
+                Gestisci nel raggruppamento
+              </Link>
+            )}
+          />
+        ))}
       </Sezione>
 
       <Sezione id="scheda-variazioni" title="Variazioni catastali">

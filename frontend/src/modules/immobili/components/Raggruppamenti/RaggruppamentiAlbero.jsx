@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { Button } from '../../../../components/UI';
 import { EmptyState } from '../../../../core/components/common/EmptyState';
 import { ErrorMessage } from '../../../../core/components/common/ErrorMessage';
@@ -13,17 +13,46 @@ import { etichettaTipo } from './rami';
 import '../BeneScheda/BeneScheda.css';
 import './Raggruppamenti.css';
 
-function Nodo({ ramo }) {
+const CHIUSI_KEY = 'immobili.raggruppamenti.chiusi';
+
+// A per-browser convenience: without storage, or with a bad value, everything is open.
+function leggiChiusi() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(CHIUSI_KEY));
+    return new Set(Array.isArray(ids) ? ids : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function salvaChiusi(chiusi) {
+  try {
+    localStorage.setItem(CHIUSI_KEY, JSON.stringify([...chiusi]));
+  } catch {
+    // Not remembered.
+  }
+}
+
+function Nodo({ ramo, chiusi, onToggle }) {
+  const pieno = ramo.figli.length > 0 || ramo.beni.length > 0;
+  const aperto = !chiusi.has(ramo.id);
+  const Freccia = aperto ? ChevronDown : ChevronRight;
   return (
     <li className={ramo.attivo ? undefined : 'is-archiviato'}>
       <div className="albero-rami__ramo">
+        {pieno && (
+          <button type="button" className="albero-rami__toggle" aria-expanded={aperto}
+            aria-label={`${aperto ? 'Comprimi' : 'Espandi'} ${ramo.nome}`} onClick={() => onToggle(ramo.id)}>
+            <Freccia size={16} aria-hidden="true" />
+          </button>
+        )}
         <Link to={`/raggruppamenti/${ramo.id}`}>{ramo.nome}</Link>
         <span className="albero-rami__tipo">{etichettaTipo(ramo.tipo)}</span>
         {!ramo.attivo && <span className="scheda-muted">(archiviato)</span>}
       </div>
-      {(ramo.figli.length > 0 || ramo.beni.length > 0) && (
+      {pieno && aperto && (
         <ul>
-          {ramo.figli.map((f) => <Nodo key={f.id} ramo={f} />)}
+          {ramo.figli.map((f) => <Nodo key={f.id} ramo={f} chiusi={chiusi} onToggle={onToggle} />)}
           {ramo.beni.map((b) => (
             <li key={`b-${b.id}`} className="albero-rami__bene">
               <Link to={`/beni/${b.id}`}>{b.codice}{b.descrizione ? ` · ${b.descrizione}` : ''}</Link>
@@ -44,6 +73,7 @@ export default function RaggruppamentiAlbero() {
   const [caricato, setCaricato] = useState(false);
   const [error, setError] = useState(null);
   const [nuovo, setNuovo] = useState(false);
+  const [chiusi, setChiusi] = useState(leggiChiusi);
   const toast = useToast();
 
   const carica = useCallback(async () => {
@@ -62,6 +92,13 @@ export default function RaggruppamentiAlbero() {
 
   useEffect(() => { carica(); }, [carica]);
 
+  const toggle = (id) => {
+    const next = new Set(chiusi);
+    if (!next.delete(id)) next.add(id);
+    setChiusi(next);
+    salvaChiusi(next);
+  };
+
   return (
     <div className="immobile-scheda raggruppamenti">
       <header className="scheda-header">
@@ -73,9 +110,10 @@ export default function RaggruppamentiAlbero() {
       </header>
       <div className="scheda-card">
         <label className="collegamenti__storico">
-          <input type="checkbox" checked={archiviati} onChange={(e) => setArchiviati(e.target.checked)} />
+          <input type="checkbox" checked={archiviati} disabled={loading && caricato} onChange={(e) => setArchiviati(e.target.checked)} />
           Mostra archiviati
         </label>
+        <p className="scheda-muted" aria-live="polite">{loading && caricato ? 'Aggiornamento…' : ''}</p>
         {error && !caricato && <ErrorMessage message={error} onRetry={carica} />}
         {error && caricato && <div className="scheda-error" role="alert">{error}</div>}
         {loading && !caricato && !error && <LoadingSpinner message="Caricamento raggruppamenti…" />}
@@ -85,7 +123,7 @@ export default function RaggruppamentiAlbero() {
         )}
         {caricato && albero.length > 0 && (
           <ul className="albero-rami">
-            {albero.map((r) => <Nodo key={r.id} ramo={r} />)}
+            {albero.map((r) => <Nodo key={r.id} ramo={r} chiusi={chiusi} onToggle={toggle} />)}
           </ul>
         )}
       </div>

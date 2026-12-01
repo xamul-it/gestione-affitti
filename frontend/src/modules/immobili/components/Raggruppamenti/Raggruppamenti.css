@@ -29,7 +29,9 @@
   min-height: 44px;
 }
 
-.raggruppamenti a {
+.raggruppamenti .albero-rami a,
+.raggruppamenti .raggruppamento__contenuto a,
+.raggruppamenti .percorso-ramo a {
   color: var(--color-brand);
   font-weight: 600;
 }
@@ -39,8 +41,39 @@
   color: var(--gray-600);
 }
 
-.raggruppamenti .is-archiviato > .albero-rami__ramo a {
+.raggruppamenti .albero-rami .is-archiviato > .albero-rami__ramo a {
   color: var(--gray-600);
+}
+
+.raggruppamenti .albero-rami__toggle {
+  /* padding: 0 overrides the legacy global button rule (index.css). */
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--gray-600);
+  cursor: pointer;
+}
+
+.raggruppamenti .albero-rami__toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.raggruppamenti .raggruppamento__motivo {
+  flex-basis: 100%;
+}
+
+@media (max-width: 480px) {
+  .raggruppamenti .albero-rami ul {
+    margin-left: var(--space-2);
+    padding-left: var(--space-2);
+  }
 }
 
 .raggruppamenti .raggruppamento__azioni {
