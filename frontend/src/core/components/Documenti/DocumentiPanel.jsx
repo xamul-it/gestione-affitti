@@ -45,9 +45,11 @@ function RigaDocumento({ documento, tipo, storico = [], onPreview, onDelete }) {
           <button type="button" className="doc-icon-btn" onClick={() => scarica(documento)} aria-label={`Scarica ${titolo}`}>
             <Download size={18} aria-hidden="true" />
           </button>
-          <button type="button" className="doc-icon-btn doc-icon-btn--danger" onClick={() => onDelete(documento)} aria-label={`Elimina ${titolo}`}>
-            <Trash2 size={18} aria-hidden="true" />
-          </button>
+          {onDelete && (
+            <button type="button" className="doc-icon-btn doc-icon-btn--danger" onClick={() => onDelete(documento)} aria-label={`Elimina ${titolo}`}>
+              <Trash2 size={18} aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
       {storico.length > 0 && (
@@ -82,8 +84,14 @@ function RigaDocumento({ documento, tipo, storico = [], onPreview, onDelete }) {
 /**
  * Documents of one entity (core): the documents in force grouped by type,
  * the history of the superseded ones, preview, download and typed upload.
+ *
+ * readOnly: no upload nor delete. nascondiSeVuoto: renders nothing until there
+ * is a document (or an error) to show. azioneExtra: node in the header, e.g. a
+ * link to where the documents are managed. onChange: after an upload or a delete.
  */
-export default function DocumentiPanel({ entityType, entityId, title = 'Documenti' }) {
+export default function DocumentiPanel({
+  entityType, entityId, title = 'Documenti', readOnly = false, nascondiSeVuoto = false, azioneExtra = null, onChange,
+}) {
   const [tipi, setTipi] = useState([]);
   const [documenti, setDocumenti] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -137,6 +145,7 @@ export default function DocumentiPanel({ entityType, entityId, title = 'Document
       setDaEliminare(null);
       toast.success('Documento eliminato');
       carica();
+      onChange?.();
     } catch (err) {
       setDaEliminare(null);
       setError(formatApiError(err));
@@ -144,14 +153,18 @@ export default function DocumentiPanel({ entityType, entityId, title = 'Document
   };
 
   if (!entityId) return null;
+  if (nascondiSeVuoto && !error && righe.length === 0) return null;
 
   return (
     <section className="doc-panel" aria-labelledby={titleId}>
       <header className="doc-panel__header">
         <h3 id={titleId}>{title}</h3>
-        <Button variant="secondary" size="sm" onClick={() => setUpload(true)}>
-          <Plus size={16} aria-hidden="true" /> Carica documento
-        </Button>
+        {azioneExtra}
+        {!readOnly && (
+          <Button variant="secondary" size="sm" onClick={() => setUpload(true)}>
+            <Plus size={16} aria-hidden="true" /> Carica documento
+          </Button>
+        )}
       </header>
 
       {error && <div className="doc-error" role="alert">{error}</div>}
@@ -168,7 +181,7 @@ export default function DocumentiPanel({ entityType, entityId, title = 'Document
               tipo={tipiByCodice[documento.tipo_codice]}
               storico={storico}
               onPreview={setPreview}
-              onDelete={setDaEliminare}
+              onDelete={readOnly ? undefined : setDaEliminare}
             />
           ))}
         </ul>
@@ -180,7 +193,7 @@ export default function DocumentiPanel({ entityType, entityId, title = 'Document
             entityType={entityType}
             entityId={entityId}
             tipi={tipi}
-            onSaved={() => { setUpload(false); toast.success('Documento caricato'); carica(); }}
+            onSaved={() => { setUpload(false); toast.success('Documento caricato'); carica(); onChange?.(); }}
             onCancel={() => setUpload(false)}
           />
         </FormModal>

@@ -211,6 +211,9 @@ Spec: `2026-11-09-tipologie-documentali-moduli-design.md`.
 - Caricamento unico del core: `POST /api/v1/documenti/upload` con tipo, data
   di riferimento, sottotipo, scadenza, `dati` (JSON confermati dall'utente) e
   più file. Nessun file viene mai sovrascritto.
+- Pannello `DocumentiPanel` (frontend core): `readOnly` (niente carica/elimina),
+  `nascondiSeVuoto` (nulla finché non c'è un documento o un errore),
+  `azioneExtra` (nodo nell'intestazione), `onChange` (dopo carica/elimina).
 - Un documento CORRENTE con scadenza crea una scadenza del core; sostituirlo
   o eliminarlo la chiude.
 

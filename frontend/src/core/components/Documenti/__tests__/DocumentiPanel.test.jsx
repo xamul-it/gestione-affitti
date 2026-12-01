@@ -75,4 +75,37 @@ describe('DocumentiPanel', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(within(screen.getByRole('dialog')).getByLabelText('Tipologia')).toBeInTheDocument();
   });
+
+  it('read-only: preview and download only, with an extra action in the header', async () => {
+    documentiAPI.list.mockResolvedValue({ data: [doc({})] });
+    render(<DocumentiPanel entityType="RAGGRUPPAMENTO" entityId={2} readOnly azioneExtra={<a href="/x">Gestisci</a>} />);
+    expect(await screen.findByRole('button', { name: /^Scarica/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Anteprima/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /carica documento/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Elimina/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Gestisci' })).toBeInTheDocument();
+  });
+
+  it('nascondiSeVuoto renders nothing without documents', async () => {
+    documentiAPI.list.mockResolvedValue({ data: [] });
+    const { container } = render(<DocumentiPanel entityType="RAGGRUPPAMENTO" entityId={2} readOnly nascondiSeVuoto />);
+    await waitFor(() => expect(documentiAPI.list).toHaveBeenCalled());
+    await waitFor(() => expect(container.firstChild).toBeNull());
+  });
+
+  it('nascondiSeVuoto still shows an error', async () => {
+    documentiAPI.list.mockRejectedValue(new Error('giù'));
+    render(<DocumentiPanel entityType="RAGGRUPPAMENTO" entityId={2} readOnly nascondiSeVuoto />);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('tells the parent when a document is deleted', async () => {
+    documentiAPI.list.mockResolvedValue({ data: [doc({})] });
+    documentiAPI.remove.mockResolvedValue({});
+    const onChange = vi.fn();
+    render(<DocumentiPanel entityType="IMMOBILE" entityId={5} onChange={onChange} />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Elimina Attestato/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Elimina' }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+  });
 });
