@@ -114,12 +114,43 @@ def test_diritto_reale_su_ramo_rifiutato(ctx):
     assert client.get(f"/api/v1/raggruppamenti/{e.id}/relazioni").json()["diritti_reali"] == []
 
 
-def test_relazioni_del_ramo_solo_proprie(ctx):
+def test_relazioni_del_ramo_con_ereditate(ctx):
     client, _, c, e, _, _, (a, b, _) = ctx
     _rel_ramo(client, c, a, "manutentore")
     _rel_ramo(client, e, b, "conduttore")
     body = client.get(f"/api/v1/raggruppamenti/{e.id}/relazioni").json()
-    assert [r["soggetto_id"] for r in body["godimento"]] == [b.id] and body["incarichi"] == []
+    assert [(r["soggetto_id"], r["provenienza"]) for r in body["godimento"]] == [(b.id, None)]
+    assert [(r["soggetto_id"], r["provenienza"]) for r in body["incarichi"]] == [
+        (a.id, {"raggruppamento_id": c.id, "nome": c.nome, "tipo": "COMPLESSO"})]
+    # Downwards nothing is inherited.
+    sopra = client.get(f"/api/v1/raggruppamenti/{c.id}/relazioni").json()
+    assert [(r["soggetto_id"], r["provenienza"]) for r in sopra["incarichi"]] == [(a.id, None)]
+    assert sopra["godimento"] == []
+
+
+def test_ereditate_chiuse_solo_nello_storico(ctx):
+    client, _, c, e, _, _, (a, *_) = ctx
+    ieri = date.today() - timedelta(days=1)
+    _rel_ramo(client, c, a, "manutentore", data_fine=ieri.isoformat())
+    url = f"/api/v1/raggruppamenti/{e.id}/relazioni"
+    assert client.get(url, params={"solo_correnti": True}).json()["incarichi"] == []
+    assert [r["soggetto_id"] for r in client.get(url).json()["incarichi"]] == [a.id]
+
+
+def test_ereditate_ramo_rispettano_permessi(ctx):
+    """C holds only units: who sees only land parcels never reads C's relations, not even from a ramo below."""
+    client, db, c, e, u, t, (a, b, _) = ctx
+    sposta_bene(db, t, None)
+    vuoto = crea_raggruppamento(db, "ALTRO", "Vuoto", padre_id=c.id)
+    _rel_ramo(client, c, a, "conduttore")
+    _rel_ramo(client, vuoto, b, "manutentore")
+    _as("terreno.view", "soggetto.view")
+    assert client.get(f"/api/v1/raggruppamenti/{e.id}/relazioni").status_code == 403
+    body = client.get(f"/api/v1/raggruppamenti/{vuoto.id}/relazioni").json()
+    assert body["godimento"] == [] and [r["soggetto_id"] for r in body["incarichi"]] == [b.id]
+    _as("immobile.view", "soggetto.view")
+    body = client.get(f"/api/v1/raggruppamenti/{vuoto.id}/relazioni").json()
+    assert [r["soggetto_id"] for r in body["godimento"]] == [a.id]
 
 
 # --- tree API ------------------------------------------------------------------

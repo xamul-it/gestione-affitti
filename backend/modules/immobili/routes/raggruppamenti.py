@@ -1,6 +1,6 @@
 """
 Raggruppamenti (rami) of beni: tree, detail, create, edit/archive, move,
-delete, and the ramo's own relations (tenancies, assignments).
+delete, and the ramo's relations (tenancies, assignments), own and inherited.
 
 Permissions (no new ones): a ramo is seen with immobile.view or terreno.view
 and changed with immobile.edit or terreno.edit; inside a ramo only the beni of
@@ -185,7 +185,7 @@ def delete_raggruppamento(raggruppamento_id: int, db: Session = Depends(get_db),
     return Response(status_code=204)
 
 
-# --- Own relations of the ramo (changing or closing one stays on /relazioni/{id}) ----------
+# --- Relations of the ramo, own and inherited (changing or closing one stays on /relazioni/{id}) ----------
 
 @router.get("/{raggruppamento_id}/relazioni", response_model=RelazioniBeneResponse)
 def get_relazioni_raggruppamento(
@@ -198,10 +198,14 @@ def get_relazioni_raggruppamento(
     _verifica(current_user, _VISTA, "soggetto.view")
     _ramo(db, raggruppamento_id)
     # Its relations hold for the beni below: the view of at least one of their types is needed.
-    if not getattr(current_user, "is_superuser", False) and not (
-            permessi_vista_ramo(db, raggruppamento_id) & current_user.get_permissions()):
-        raise HTTPException(status_code=403, detail="Permessi insufficienti sui beni del raggruppamento")
-    return relazioni_del_raggruppamento(db, tenant_schema, raggruppamento_id, solo_correnti)
+    visibili = None
+    if not getattr(current_user, "is_superuser", False):
+        permessi = current_user.get_permissions()
+        # Checked on each ancestor too: an empty ramo is readable with either permission, its parent may not be.
+        visibili = {r.id for r in antenati(db, raggruppamento_id) if permessi_vista_ramo(db, r.id) & permessi}
+        if raggruppamento_id not in visibili:
+            raise HTTPException(status_code=403, detail="Permessi insufficienti sui beni del raggruppamento")
+    return relazioni_del_raggruppamento(db, tenant_schema, raggruppamento_id, solo_correnti, visibili)
 
 
 @router.post("/{raggruppamento_id}/relazioni", response_model=RelazioneBeneCreata, status_code=201)
