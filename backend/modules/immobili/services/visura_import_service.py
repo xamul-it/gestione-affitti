@@ -662,8 +662,23 @@ def _scegli_chiusure(server: UnitaProposta, client: UnitaProposta) -> None:
         ch.selezionato = collegato.selezionato if collegato is not None else scelta.selezionato
 
 
-def chiude_diritti(proposta: VisuraProposta) -> bool:
-    return any(u.selezionato and any(c.selezionato for c in u.chiusure) for u in proposta.unita)
+# Reading and confirming an import: anagrafiche, documents, and the data of the beni already on file.
+PERMESSI_IMPORT = ("documenti.write", "soggetto.create", "soggetto.edit", "immobile.view")
+
+
+def permessi_necessari(proposta: VisuraProposta) -> set:
+    """Permissions of the beni the confirmed proposal writes, as from their own pages: creating a unit,
+    or changing one on file (catastal fields, new or closed rights)."""
+    permessi = set()
+    for u in proposta.unita:
+        if not u.selezionato:
+            continue
+        if u.azione == "crea":
+            permessi.add("immobile.create")
+        elif (any(m.selezionato for m in u.modifiche) or any(c.selezionato for c in u.chiusure)
+              or any(d.selezionato and d.azione == "crea" for d in u.diritti)):
+            permessi.add("immobile.edit")
+    return permessi
 
 
 def _label(u: UnitaProposta) -> str:

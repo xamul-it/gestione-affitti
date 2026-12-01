@@ -275,9 +275,17 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   proprietà che diventa piena) segue la selezione del nuovo diritto: tutte e
   due o nessuna. Un diritto iniziato dopo la data della visura (inserito a
   mano) non si chiude: solo un avviso. Le chiusure si eseguono prima delle
-  creazioni, nella stessa transazione; servono `immobile.edit` (403) e una
-  proposta ancora valida (le relazioni cambiate dall'anteprima danno "ricarica
-  la visura"). L'esito conta i "Diritti chiusi".
+  creazioni, nella stessa transazione, con una proposta ancora valida (le
+  relazioni cambiate dall'anteprima danno "ricarica la visura"). Nella
+  revisione stanno sotto l'immobile in "Diritti da chiudere", con casella,
+  data di fine e l'atto da cui viene la data; "Importa" resta disabilitato
+  finché manca una data di fine. L'esito conta i "Diritti chiusi".
+- **Permessi**: anteprima e conferma chiedono `documenti.write`,
+  `soggetto.create`, `soggetto.edit` e `immobile.view` (anche dal caricamento
+  unico dei documenti); alla conferma servono inoltre i permessi dei beni
+  scritti, come dalle loro pagine: `immobile.create` per creare un immobile,
+  `immobile.edit` per aggiornarlo, aggiungere o chiudere diritti (403
+  "Permessi insufficienti per questo import").
 - Alla conferma tutto in una transazione; il PDF viene riletto lato server e
   allegato a ogni unità creata o aggiornata.
 - Le modifiche ai campi catastali (da visura o a mano) vanno nel registro

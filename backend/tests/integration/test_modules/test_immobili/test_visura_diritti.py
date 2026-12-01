@@ -478,6 +478,37 @@ def test_permessi_chiusura(pg_session, monkeypatch):
     assert exc.value.status_code == 403 and "immobile.edit" in exc.value.detail
     assert ("ROSSI", "usufrutto", None) in _diritti(pg_session)
 
+    nuovo = _visura("T000009/2025", date(2025, 3, 1), [_intestato(NERI, "Proprieta' per 1/1")])
+    nuovo.fabbricati[0].particella = "99"
+    monkeypatch.setattr(rotte, "parse_visura", lambda _: nuovo)
+    corpo = VisuraApplyRequest(upload_token=token, proposta=build_proposal(pg_session, nuovo))
+    corpo.proposta.unita[0].tipo = "Appartamento"
+    with pytest.raises(HTTPException) as exc:
+        rotte.apply_import_visura(body=corpo, db=pg_session, tenant_schema=TENANT, current_user=Utente({"immobile.edit"}))
+    assert exc.value.status_code == 403 and "immobile.create" in exc.value.detail
+    monkeypatch.setattr(rotte, "parse_visura", lambda _: _nuova())
+
     result = rotte.apply_import_visura(body=body, db=pg_session, tenant_schema=TENANT,
                                        current_user=Utente({"immobile.edit"}))
     assert result.diritti_chiusi == 1
+
+
+# --- permissions of the bene, as from its own pages ---------------------------------
+
+def test_permessi_necessari(pg_session):
+    from immobili.services.visura_import_service import permessi_necessari
+    proposta = build_proposal(pg_session, VECCHIA())
+    assert permessi_necessari(proposta) == {"immobile.create"}
+    proposta.unita[0].selezionato = False
+    assert permessi_necessari(proposta) == set()
+
+    _importa(pg_session, VECCHIA())
+    assert permessi_necessari(build_proposal(pg_session, VECCHIA())) == set()  # nothing changes
+    assert permessi_necessari(build_proposal(pg_session, _nuova())) == {"immobile.edit"}
+
+
+def test_permessi_import_uguali_nei_due_ingressi():
+    from immobili.routes import visura_import as rotte
+    from immobili.services.lettura_documenti import caricamento
+    assert set(caricamento.PERMESSI_VISURA) == set(rotte.REQUIRED_PERMISSIONS)
+    assert "immobile.view" in rotte.REQUIRED_PERMISSIONS
