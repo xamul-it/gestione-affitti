@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { AlertTriangle, CircleCheck, FileText, FileUp, X } from 'lucide-react';
 import { visuraImportAPI } from '../../services/immobiliAPI';
 import { formatApiError } from '../../../../utils/errorHandling';
@@ -61,27 +61,32 @@ const formatData = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 
 const quotaLabel = (x) => (x.quota_numeratore != null ? ` ${x.quota_numeratore}/${x.quota_denominatore}` : '');
 
-const MOTIVI_CHIUSURA = { assente: 'non più in visura', quota_cambiata: 'quota cambiata' };
+const MOTIVI_CHIUSURA = { assente: 'non più indicato nella visura', quota_cambiata: 'quota cambiata' };
 
 function DataFine({ label, value, min, max, onChange }) {
+  const errorId = useId();
   return (
-    <label className={`visura-field visura-field--small visura-data-fine${!value ? ' visura-field--missing' : ''}`}>
+    <label className={`visura-field visura-data-fine${!value ? ' visura-field--missing' : ''}`}>
       Data di fine *
       <input
         type="date"
+        // The visible "Data di fine" plus the right it belongs to: several of these fields can be on screen.
         aria-label={`Data di fine ${label}`}
+        aria-required="true"
         aria-invalid={!value}
+        aria-describedby={!value ? errorId : undefined}
         min={min || undefined}
         max={max || undefined}
         value={value || ''}
         onChange={(e) => onChange(e.target.value || null)}
       />
-      {!value && <span className="visura-field__error">Obbligatoria</span>}
+      {!value && <span id={errorId} className="visura-field__error">Obbligatoria</span>}
     </label>
   );
 }
 
 function DirittiList({ unita, dataVisura, onToggle, onDataFine }) {
+  const baseId = useId();
   if (!unita.diritti.length) return null;
   return (
     <ul className="visura-diritti">
@@ -94,15 +99,17 @@ function DirittiList({ unita, dataVisura, onToggle, onDataFine }) {
                   type="checkbox"
                   checked={d.selezionato}
                   disabled={!unita.selezionato}
+                  aria-describedby={d.superato ? `${baseId}-${idx}` : undefined}
                   onChange={(e) => onToggle(idx, e.target.checked)}
                 />
                 {' '}{d.nominativo}: {TIPO_DIRITTO_LABELS[d.tipo_diritto] || d.tipo_diritto}{quotaLabel(d)}
-                {d.superato && (
-                  <span className="visura-muted">
-                    {' '}· superato dalla visura del {formatData(unita.data_visura_piu_recente)}: selezionalo per registrarlo come storico
-                  </span>
-                )}
               </label>
+              {d.superato && (
+                <span id={`${baseId}-${idx}`} className="visura-muted visura-nota">
+                  Superato dalla visura del {formatData(unita.data_visura_piu_recente)}: selezionalo per
+                  registrarlo come diritto già concluso
+                </span>
+              )}
               {d.superato && d.selezionato && unita.selezionato && (
                 <DataFine
                   label={`${d.nominativo}: ${TIPO_DIRITTO_LABELS[d.tipo_diritto] || d.tipo_diritto}${quotaLabel(d)}`}
@@ -125,6 +132,7 @@ function DirittiList({ unita, dataVisura, onToggle, onDataFine }) {
 }
 
 function ChiusureList({ unita, dataVisura, onChange }) {
+  const baseId = useId();
   if (!unita.chiusure?.length) return null;
   return (
     <div className="visura-chiusure">
@@ -138,16 +146,16 @@ function ChiusureList({ unita, dataVisura, onChange }) {
               <label>
                 <input
                   type="checkbox"
-                  aria-label={`Chiudi ${label}`}
                   checked={c.selezionato}
                   disabled={!unita.selezionato || legata}
+                  aria-describedby={`${baseId}-${idx}`}
                   onChange={(e) => onChange(idx, { selezionato: e.target.checked })}
                 />
-                {' '}{label}
-                <span className="visura-muted">
-                  {' '}· {MOTIVI_CHIUSURA[c.motivo] || c.motivo}{legata ? ', si chiude insieme al nuovo diritto' : ''}
-                </span>
+                {' '}Chiudi {label}
               </label>
+              <span id={`${baseId}-${idx}`} className="visura-muted">
+                {' '}· {MOTIVI_CHIUSURA[c.motivo] || c.motivo}{legata ? ', si chiude insieme al nuovo diritto' : ''}
+              </span>
               {c.selezionato && unita.selezionato && (
                 <DataFine
                   label={label}
@@ -158,7 +166,7 @@ function ChiusureList({ unita, dataVisura, onChange }) {
                 />
               )}
               {c.origine_data && (
-                <p className="visura-muted visura-chiusure__origine">Data dall&apos;atto: {c.origine_data}</p>
+                <p className="visura-muted visura-chiusure__origine">Data proposta da: {c.origine_data}</p>
               )}
             </li>
           );
@@ -464,7 +472,7 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
   ));
   const bloccoImport = tipoMancante
     ? 'Indica il tipo per ogni immobile da aggiungere'
-    : (dataFineMancante ? 'Indica la data di fine dei diritti da chiudere' : null);
+    : (dataFineMancante ? 'Indica la data di fine dei diritti selezionati' : null);
 
   // Embedded: rendered inside another modal (core DocumentoUpload), which
   // already provides the dialog frame.
@@ -726,7 +734,9 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
           )}
           {fase === 'revisione' && (
             <>
-              {bloccoImport && !loading && <span className="visura-actions__hint">{bloccoImport}</span>}
+              {bloccoImport && !loading && (
+                <span id="visura-blocco-import" className="visura-actions__hint">{bloccoImport}</span>
+              )}
               <Button variant="secondary" onClick={salta} disabled={loading}>
                 {corrente < items.length - 1 ? 'Salta questa visura' : 'Salta'}
               </Button>
@@ -735,7 +745,7 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
                 onClick={handleImport}
                 disabled={loading || Boolean(bloccoImport)}
                 loading={loading}
-                title={bloccoImport || undefined}
+                aria-describedby={bloccoImport && !loading ? 'visura-blocco-import' : undefined}
               >
                 {loading ? 'Importazione…' : 'Importa'}
               </Button>

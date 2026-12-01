@@ -511,4 +511,4 @@ def test_permessi_import_uguali_nei_due_ingressi():
     from immobili.routes import visura_import as rotte
     from immobili.services.lettura_documenti import caricamento
     assert set(caricamento.PERMESSI_VISURA) == set(rotte.REQUIRED_PERMISSIONS)
-    assert "immobile.view" in rotte.REQUIRED_PERMISSIONS
+    assert {"immobile.view", "soggetto.view"} <= set(rotte.REQUIRED_PERMISSIONS)

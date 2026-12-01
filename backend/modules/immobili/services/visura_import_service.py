@@ -663,7 +663,7 @@ def _scegli_chiusure(server: UnitaProposta, client: UnitaProposta) -> None:
 
 
 # Reading and confirming an import: anagrafiche, documents, and the data of the beni already on file.
-PERMESSI_IMPORT = ("documenti.write", "soggetto.create", "soggetto.edit", "immobile.view")
+PERMESSI_IMPORT = ("documenti.write", "soggetto.view", "soggetto.create", "soggetto.edit", "immobile.view")
 
 
 def permessi_necessari(proposta: VisuraProposta) -> set:

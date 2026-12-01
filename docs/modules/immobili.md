@@ -281,7 +281,7 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   data di fine e l'atto da cui viene la data; "Importa" resta disabilitato
   finché manca una data di fine. L'esito conta i "Diritti chiusi".
 - **Permessi**: anteprima e conferma chiedono `documenti.write`,
-  `soggetto.create`, `soggetto.edit` e `immobile.view` (anche dal caricamento
+  `soggetto.view`, `soggetto.create`, `soggetto.edit` e `immobile.view` (anche dal caricamento
   unico dei documenti); alla conferma servono inoltre i permessi dei beni
   scritti, come dalle loro pagine: `immobile.create` per creare un immobile,
   `immobile.edit` per aggiornarlo, aggiungere o chiudere diritti (403

@@ -230,7 +230,7 @@ describe('ImportVisuraModal: rights to close', () => {
     fireEvent.click(await screen.findByLabelText('Chiudi ROSSI Mario: Usufrutto 1/1'));
     const importa = screen.getByRole('button', { name: /^importa$/i });
     expect(importa).toBeDisabled();
-    expect(screen.getByText('Indica la data di fine dei diritti da chiudere')).toBeInTheDocument();
+    expect(screen.getByText('Indica la data di fine dei diritti selezionati')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Data di fine ROSSI Mario: Usufrutto 1/1'), { target: { value: '2024-02-01' } });
     expect(importa).toBeEnabled();
@@ -273,7 +273,7 @@ describe('ImportVisuraModal: rights to close', () => {
     visuraImportAPI.apply.mockResolvedValue(esito({ diritti_creati: 1 }));
     render(<ImportVisuraModal onClose={() => {}} onImported={() => {}} />);
     await uploadAndAnalyze();
-    expect(await screen.findByText(/superato dalla visura del 16\/12\/2025/)).toBeInTheDocument();
+    expect(await screen.findByText(/Superato dalla visura del 16\/12\/2025/)).toBeInTheDocument();
     const casella = screen.getByRole('checkbox', { name: /ROSSI Mario: Usufrutto 1\/1/ });
     expect(casella).not.toBeChecked();
     fireEvent.click(casella);
