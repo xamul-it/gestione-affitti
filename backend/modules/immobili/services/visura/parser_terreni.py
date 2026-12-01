@@ -33,6 +33,7 @@ of several words wraps above and below its label; the lines without a label
 hold quality words or deduction codes. Amounts in lire are ignored.
 """
 import re
+from bisect import bisect_right
 from decimal import Decimal
 from typing import Dict, List, Optional, Tuple
 
@@ -44,7 +45,7 @@ _NUMERO = re.compile(r"^n\.\s*(\d+)$")
 _FINE_BLOCCO = re.compile(
     r"^(Immobile di catasto|Intestazione attuale|Totale Parziale|Totale generale|Visura telematica|Legenda)"
 )
-_COMUNE = re.compile(r"Dati identificativi: Comune di (?P<nome>.+?) \((?P<codice>\w{4})\)(?: \((?P<prov>[A-Z]{2})\))?")
+_COMUNE = re.compile(r"Dati identificativi: Comune di (?P<nome>[^()]{1,80}?) \((?P<codice>\w{4})\)(?: \((?P<prov>[A-Z]{2})\))?")
 _IDENT = re.compile(
     r"(?:Sezione (?:Censuaria |Urbana )?(?P<sez>\S+) )?Foglio (?P<foglio>\S+) Particella (?P<part>[^\s/]+)"
     r"(?:/(?P<den>\S+))?(?: Subalterno (?P<sub>\S+))?"
@@ -63,6 +64,7 @@ _DIVISA = re.compile(r"Particella divisa in (\d+) porzioni")
 
 _TABELLA = re.compile(r"^\s*Porzione\s+\S")
 _ETICHETTA = re.compile(r"^\s*(Reddito|dominicale|agrario|Deduzioni|Superficie(?: m2)?|Qualit\S*|Classe)(?=\s|$)")
+_MAX_PORZIONI = 50
 _TOLLERANZA = 2  # a value may start a little left of its portion code
 
 
@@ -94,6 +96,8 @@ def _porzioni(righe: List[str]) -> List[PorzioneParsed]:
     intestazione = list(re.finditer(r"\S+", righe[0]))[1:]
     if not intestazione:
         raise TerrenoIllegibile("tabella delle porzioni senza porzioni")
+    if len(intestazione) > _MAX_PORZIONI:
+        raise TerrenoIllegibile(f"più di {_MAX_PORZIONI} porzioni")
     inizi = [t.start() for t in intestazione]
     celle: List[Dict[str, List[str]]] = [{} for _ in inizi]
     campo = None
@@ -113,8 +117,8 @@ def _porzioni(righe: List[str]) -> List[PorzioneParsed]:
             target = campo
         for token in re.finditer(r"\S+", riga[inizio:]):
             pos = token.start() + inizio
-            col = max((i for i, s in enumerate(inizi) if pos >= s - _TOLLERANZA), default=None)
-            if col is None:
+            col = bisect_right(inizi, pos + _TOLLERANZA) - 1
+            if col < 0:
                 raise TerrenoIllegibile(f"valore {token.group()} fuori dalle colonne delle porzioni")
             # Lines without a label: words of a quality that wraps, or deduction codes.
             chiave = target or ("deduzioni" if _DEDUZIONE.match(token.group()) else "qualita")

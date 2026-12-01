@@ -395,8 +395,9 @@ def _terreni(text: str, intestati_ranges: List[tuple], blocchi: int, warnings: L
                     problemi.append(f"per il terreno n.{n} la visura dichiara {dichiarati} intestati, letti {len(lst)}")
         if not letti[n].intestati:
             problemi.append(f"Nessun intestato trovato per il terreno n.{n}")
-    if blocchi and (problemi or len(letti) != blocchi):
+    if problemi or len(letti) != blocchi:
         warnings.extend(problemi)
-        warnings.append(NON_IMPORTATI)
+        if letti or blocchi:
+            warnings.append(NON_IMPORTATI)
         return []
     return [letti[n] for n in sorted(letti)]

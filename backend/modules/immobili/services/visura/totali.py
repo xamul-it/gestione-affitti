@@ -18,7 +18,7 @@ _TOTALE_FABBRICATI = re.compile(
 )
 _RENDITA_SINTETICA = re.compile(r"^\s*Totale Generale:.*?Rendita: Euro ([\d.]+,\d{2})", re.M)
 _TOTALE_TERRENI = re.compile(
-    r"Totale generale.*?Catasto Terreni Totale immobili: \d+ Reddito dominicale: euro ([\d.]+,\d{2}) "
+    r"Catasto Terreni Totale immobili: \d+ Reddito dominicale: euro ([\d.]+,\d{2}) "
     r"Reddito agrario: euro ([\d.]+,\d{2}) Superficie: ([\d.]+) m2"
 )
 _UNITA = re.compile(r"Unità immobiliari n\.\s*(\d+)")
@@ -34,7 +34,9 @@ def _piano(text: str) -> str:
 
 def totali_terreni(text: str) -> Tuple[Optional[Decimal], Optional[Decimal], Optional[int]]:
     """(reddito dominicale, reddito agrario, surface in m²) of all the terreni, from "Totale generale"."""
-    m = _TOTALE_TERRENI.search(_piano(text))
+    piano = _piano(text)
+    inizio = piano.rfind("Totale generale")
+    m = _TOTALE_TERRENI.search(piano, inizio) if inizio >= 0 else None
     if not m:
         return None, None, None
     return parse_it_decimal(m.group(1)), parse_it_decimal(m.group(2)), int(m.group(3).replace(".", ""))
