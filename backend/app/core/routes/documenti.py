@@ -287,7 +287,7 @@ async def upload_documento(
     tenant = _tenant(tenant_schema)
     if not tenant:
         raise HTTPException(status_code=400, detail="Tenant schema mancante")
-    uploads = [f for f in files if f is not None] or ([file] if file is not None else [])
+    uploads = [f for f in (files or []) if f is not None] or ([file] if file is not None else [])
     if not uploads:
         raise HTTPException(status_code=422, detail="Nessun file caricato")
     if not tipo_codice:
