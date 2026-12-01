@@ -235,22 +235,70 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   ancora disponibile").
 - Proposta di modifiche da confermare: anagrafiche da aggiungere, unità da
   aggiungere o aggiornare (campo per campo), diritti da aggiungere.
-- Abbinamento: soggetto per codice fiscale (enti senza CF per ragione
-  sociale); unità per comune + foglio + particella + subalterno (zeri
+- Abbinamento: soggetto per codice fiscale; senza CF, una riga con la data
+  di nascita è una persona fisica, abbinata per cognome + nome + data di
+  nascita (con più anagrafiche uguali nessuna è abbinata: avviso e creazione
+  deselezionata), una riga senza nascita è un ente, abbinato per ragione
+  sociale; unità per comune + foglio + particella + subalterno (zeri
   iniziali ignorati); diritto per unità + soggetto + tipo di relazione.
+- Stesso soggetto con lo stesso diritto su più righe (es. 1/2 e 1/4 per
+  titoli diversi): una sola relazione con la somma delle quote sul
+  denominatore comune (minimo comune multiplo se diversi, mai ridotta), i
+  testi di tutte le righe nelle note e un avviso.
+- **Visura più vecchia** di quella corrente del bene (ordine di caricamento
+  qualunque): i diritti che non sono a sistema sono "superati", deselezionati;
+  selezionandoli si registrano come storico, con una data di fine
+  obbligatoria tra la data di questa visura e quella più recente. I diritti
+  più recenti non danno l'avviso "presente a sistema ma non in visura".
+  Un'anagrafica da creare che compare solo in diritti superati parte
+  deselezionata e si seleziona da sé scegliendo uno di quei diritti (non se
+  è ambigua: più anagrafiche con lo stesso nome e nascita; i suoi diritti
+  partono deselezionati e selezionarli senza crearla è un errore). La data
+  di fine di un diritto superato deve precedere oggi (chiuso oggi
+  risulterebbe ancora aperto). Un diritto già registrato come storico (stesso
+  soggetto e tipo, chiuso) non viene riproposto.
+- Righe unite: la data dell'atto resta solo se tutte le righe ne hanno una
+  sola uguale; 1/2 + 1/2 di comproprietà diventa proprietà 2/2.
 - I diritti entrano come relazioni dei diritti reali (`core_relazioni`), non
   più come proprietari: comproprietario e proprietario sono entrambi
   `proprieta`, con la quota. La quota è quella scritta in visura come
   frazione, non ridotta (2/4 resta 2/4). Alla riesecuzione dell'import una
   relazione aperta dello stesso soggetto e tipo non viene ricreata; se la
   quota differisce (confronto tra frazioni: 2/4 = 1/2) compare l'avviso
-  "Quota diversa" e nulla viene modificato.
+  "Quota diversa" e, se la visura è la più recente del bene, si propone di
+  chiudere la vecchia quota e creare la nuova.
+- **Chiusura proposta** (visura più recente o uguale a quella del bene): i
+  diritti reali aperti che la visura non elenca più, o elenca con un'altra
+  quota, compaiono in "Diritti da chiudere" con una data di fine. La data è
+  quella dell'atto da cui deriva il nuovo diritto (colonna degli atti
+  nell'analitica, riga "DATI DERIVANTI DA" in sintetica e tabellare): prima
+  il nuovo diritto dello stesso soggetto, poi quelli dello stesso tipo, poi
+  tutti se hanno una sola data. Frazionamenti, variazioni, costituzioni,
+  impianto meccanografico non spostano diritti e non danno date; il formato
+  compatto non ha atti. Senza data la chiusura è deselezionata e la data si
+  scrive a mano; selezionata, la data è obbligatoria, non successiva alla
+  visura e non anteriore all'inizio del diritto. La chiusura di un soggetto
+  che riceve un nuovo diritto nella stessa visura (quota cambiata, nuda
+  proprietà che diventa piena) segue la selezione del nuovo diritto: tutte e
+  due o nessuna, e la sua data di fine deve precedere oggi. Un diritto iniziato dopo la data della visura (inserito a
+  mano) non si chiude: solo un avviso. Le chiusure si eseguono prima delle
+  creazioni, nella stessa transazione, con una proposta ancora valida (le
+  relazioni cambiate dall'anteprima danno "ricarica la visura"). Nella
+  revisione stanno sotto l'immobile in "Diritti da chiudere", con casella,
+  data di fine e l'atto da cui viene la data; "Importa" resta disabilitato
+  finché manca una data di fine. L'esito conta i "Diritti chiusi".
+- **Permessi**: anteprima e conferma chiedono `documenti.write`,
+  `soggetto.view`, `soggetto.create`, `soggetto.edit` e `immobile.view` (anche dal caricamento
+  unico dei documenti); alla conferma servono inoltre i permessi dei beni
+  scritti, come dalle loro pagine: `immobile.create` per creare un immobile,
+  `immobile.edit` per aggiornarlo, aggiungere o chiudere diritti (403
+  "Permessi insufficienti per questo import").
 - Alla conferma tutto in una transazione; il PDF viene riletto lato server e
   allegato a ogni unità creata o aggiornata.
 - Le modifiche ai campi catastali (da visura o a mano) vanno nel registro
   `immo_variazioni_catastali`, consultabile nella scheda immobile.
 
-Limiti noti: persona fisica senza CF salvata come ente; nomi tutti
+Limiti noti: nomi tutti
 maiuscoli; sezione urbana ignorata; terreni solo contati, non importati;
 riepilogo IMU/TASI non supportato.
 

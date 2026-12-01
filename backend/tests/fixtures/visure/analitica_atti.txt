@@ -1,0 +1,81 @@
+                                                                                   Data: 01/03/2025
+Direzione Provinciale di Prova                                                     Ora: 10:00:00
+Ufficio Provinciale - Territorio                                                   Numero Pratica: T000099/2025
+Servizi Catastali                                                                  Pag: 1 - Segue
+
+
+                                Visura attuale per soggetto
+                        Situazione degli atti informatizzati al 01/03/2025
+
+          Soggetto richiesto:
+          BIANCHI Anna nata a ROMA (RM) il 01/01/1960 (CF: BNCNNA60A41H501X)
+          Totali immobili: di catasto fabbricati 2
+
+
+
+          Immobile di catasto fabbricati -                           Causali di aggiornamento ed annotazioni
+          n.1
+
+  Dati identificativi
+  Comune di ZZPROVA (Z999) (RM)                              VARIAZIONE del 09/11/2015 Inserimento in
+                                                             visura dei dati di superficie.
+  Foglio 7 Particella 77 Subalterno 3
+
+  Indirizzo
+  VIA PROVA n. 1 Piano 1
+
+  Dati di classamento
+  Rendita: Euro 500,00
+  Zona censuaria 1,
+  Categoria A/2a), Classe 1, Consistenza 5,0 vani
+
+
+          Immobile di catasto fabbricati -                           Causali di aggiornamento ed annotazioni
+          n.2
+
+  Dati identificativi
+  Comune di ZZPROVA (Z999) (RM)
+  Foglio 7 Particella 78 Subalterno 1
+
+  Indirizzo
+  VIA PROVA n. 3 Piano T
+
+  Dati di classamento
+  Rendita: Euro 300,00
+  Zona censuaria 1,
+  Categoria A/3a), Classe 1, Consistenza 4,0 vani
+
+
+  Intestazione attuale dell'immobile n. 1 - totale righe intestati: 2
+
+  1. BIANCHI Anna                                         1. Atto del 12/03/2021 Pubblico ufficiale NOTAIO
+  (CF BNCNNA60A41H501X)                                   PROVA Sede ROMA (RM) Repertorio n. 1234 -
+  nata a ROMA (RM) il 01/01/1960                          COMPRAVENDITA Nota presentata con Modello Unico
+  Diritto di: Proprieta' per 1/2 (deriva dall'atto 1)     n. 111.1/2021 in atti dal 15/03/2021
+  2. ROSSI Mario
+  (CF RSSMRA50A01H501U)
+  nato a ROMA (RM) il 01/01/1950
+  Diritto di: Proprieta' per 1/2 (deriva dall'atto
+  1)
+
+  Totale Parziale
+
+  Intestazione attuale dell'immobile n. 2 - totale righe intestati: 2
+
+  1. BIANCHI Anna                                         1. FRAZIONAMENTO del 07/03/2022 Pratica n.
+  (CF BNCNNA60A41H501X)                                   RM0000001 in atti dal 08/03/2022 (n. 1.1/2022)
+  nata a ROMA (RM) il 01/01/1960                          2. RICONGIUNGIMENTO DI USUFRUTTO del
+  Diritto di: Proprieta' per 1/1 (deriva dall'atto 2)     27/02/2023 Pubblico ufficiale PROVA Sede ROMA
+                                                                          Data: 01/03/2025
+Direzione Provinciale di Prova                                            Ora: 10:00:00
+Ufficio Provinciale - Territorio                                          Numero Pratica: T000099/2025
+Servizi Catastali                                                         Pag: 2 - Segue
+
+                                                          (RM) - RIUNIONE DI USUFRUTTO Voltura n.
+                                                          2.1/2023 in atti dal 10/03/2023
+  2. NERI Paolo
+  (CF NREPLA80A01H501Z)
+  nato a ROMA (RM) il 01/01/1980
+  Diritto di: Uso per 1/1 (deriva dall'atto 1)
+
+  Totale Parziale

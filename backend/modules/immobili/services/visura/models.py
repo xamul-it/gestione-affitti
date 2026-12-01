@@ -35,6 +35,9 @@ class IntestatoParsed:
     diritto_testo: str
     tipo_diritto: TipoDiritto
     quota: Optional[Tuple[int, int]]  # (numerator, denominator) as written
+    # The deed the right derives from; no date for cadastral-only operations (see text.leggi_atto).
+    atto_data: Optional[date] = None
+    atto_testo: Optional[str] = None
 
 
 @dataclass

@@ -183,8 +183,10 @@ def _quota_demanio(pg_session, sintetica, quota):
 def test_quota_mismatch_warning(pg_session, sintetica):
     u = _quota_demanio(pg_session, sintetica, "1/3")
     assert any("Quota diversa" in a and "1/3" in a and "1/1" in a for a in u.avvisi)
+    # The newest visura proposes closing the old share and creating the new one (plan 2026-12-01).
     demanio_diritto = next(d for d in u.diritti if d.tipo_diritto == TipoDiritto.PROPRIETARIO)
-    assert demanio_diritto.azione == "invariato"
+    assert demanio_diritto.azione == "crea"
+    assert [c.motivo for c in u.chiusure] == ["quota_cambiata"]
 
 
 def test_quota_equivalente_nessun_avviso(pg_session, sintetica):

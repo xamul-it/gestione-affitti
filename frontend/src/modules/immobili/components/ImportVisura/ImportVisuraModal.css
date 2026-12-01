@@ -247,7 +247,7 @@
 
 .visura-import .visura-field--missing input {
   border-color: var(--color-danger);
-  background: #fdf3ee;
+  background: var(--color-danger-bg);
 }
 
 .visura-import .visura-diritti,
@@ -335,7 +335,48 @@
   color: var(--color-danger-dark);
 }
 
+.visura-import .visura-chiusure {
+  margin: var(--space-2) 0 0 var(--space-5);
+}
+
+.visura-import .visura-chiusure__titolo {
+  margin: 0;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.visura-import .visura-chiusure .visura-diritti {
+  margin-left: 0;
+}
+
+.visura-import .visura-chiusure__origine {
+  margin: 0 0 0 var(--space-5);
+}
+
+/* Date fields and notes under a right: aligned with the text after the checkbox. */
+.visura-import .visura-data-fine {
+  width: 11rem;
+  max-width: 100%;
+  margin: var(--space-1) 0 var(--space-1) var(--space-5);
+}
+
+.visura-import .visura-nota {
+  display: block;
+  margin-left: var(--space-5);
+}
+
 @media (max-width: 640px) {
+  .visura-import .visura-chiusure,
+  .visura-import .visura-chiusure__origine,
+  .visura-import .visura-nota,
+  .visura-import .visura-data-fine {
+    margin-left: 0;
+  }
+
+  .visura-import .visura-data-fine {
+    width: auto;
+  }
+
   .visura-import .visura-unit-fields {
     flex-direction: column;
     margin-left: 0;

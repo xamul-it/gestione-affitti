@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { AlertTriangle, CircleCheck, FileText, FileUp, X } from 'lucide-react';
 import { visuraImportAPI } from '../../services/immobiliAPI';
 import { formatApiError } from '../../../../utils/errorHandling';
@@ -56,23 +56,79 @@ const unitLabel = (u) => `foglio ${u.foglio} particella ${u.particella} sub ${u.
 
 const formatValue = (v) => (v === null || v === undefined || v === '' ? '—' : String(v));
 
-function DirittiList({ unita, onToggle }) {
+// ISO date (YYYY-MM-DD) as dd/mm/yyyy, without going through a timezone.
+const formatData = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+
+// Yesterday as YYYY-MM-DD in local time: a right ending today would still be open today.
+const ieri = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const minData = (a, b) => (a && b ? (a < b ? a : b) : a || b);
+
+const quotaLabel = (x) => (x.quota_numeratore != null ? ` ${x.quota_numeratore}/${x.quota_denominatore}` : '');
+
+const MOTIVI_CHIUSURA = { assente: 'non più indicato nella visura', quota_cambiata: 'quota cambiata' };
+
+function DataFine({ label, value, min, max, onChange }) {
+  const errorId = useId();
+  return (
+    <label className={`visura-field visura-data-fine${!value ? ' visura-field--missing' : ''}`}>
+      Data di fine *
+      <input
+        type="date"
+        // The visible "Data di fine" plus the right it belongs to: several of these fields can be on screen.
+        aria-label={`Data di fine ${label}`}
+        aria-required="true"
+        aria-invalid={!value}
+        aria-describedby={!value ? errorId : undefined}
+        min={min || undefined}
+        max={max || undefined}
+        value={value || ''}
+        onChange={(e) => onChange(e.target.value || null)}
+      />
+      {!value && <span id={errorId} className="visura-field__error">Obbligatoria</span>}
+    </label>
+  );
+}
+
+function DirittiList({ unita, dataVisura, onToggle, onDataFine }) {
+  const baseId = useId();
   if (!unita.diritti.length) return null;
   return (
     <ul className="visura-diritti">
       {unita.diritti.map((d, idx) => (
         <li key={`${d.soggetto_key}-${d.tipo_diritto}`}>
           {d.azione === 'crea' ? (
-            <label>
-              <input
-                type="checkbox"
-                checked={d.selezionato}
-                disabled={!unita.selezionato}
-                onChange={(e) => onToggle(idx, e.target.checked)}
-              />
-              {' '}{d.nominativo}: {TIPO_DIRITTO_LABELS[d.tipo_diritto] || d.tipo_diritto}
-              {d.quota_numeratore != null ? ` ${d.quota_numeratore}/${d.quota_denominatore}` : ''}
-            </label>
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={d.selezionato}
+                  disabled={!unita.selezionato}
+                  aria-describedby={d.superato ? `${baseId}-${idx}` : undefined}
+                  onChange={(e) => onToggle(idx, e.target.checked)}
+                />
+                {' '}{d.nominativo}: {TIPO_DIRITTO_LABELS[d.tipo_diritto] || d.tipo_diritto}{quotaLabel(d)}
+              </label>
+              {d.superato && (
+                <span id={`${baseId}-${idx}`} className="visura-muted visura-nota">
+                  Superato dalla visura del {formatData(unita.data_visura_piu_recente)}: selezionalo per
+                  registrarlo come diritto già concluso
+                </span>
+              )}
+              {d.superato && d.selezionato && unita.selezionato && (
+                <DataFine
+                  label={`${d.nominativo}: ${TIPO_DIRITTO_LABELS[d.tipo_diritto] || d.tipo_diritto}${quotaLabel(d)}`}
+                  value={d.data_fine}
+                  min={dataVisura}
+                  max={minData(unita.data_visura_piu_recente, ieri())}
+                  onChange={(v) => onDataFine(idx, v)}
+                />
+              )}
+            </>
           ) : (
             <span className="visura-muted">
               {d.nominativo}: {TIPO_DIRITTO_LABELS[d.tipo_diritto] || d.tipo_diritto} (già presente)
@@ -81,6 +137,51 @@ function DirittiList({ unita, onToggle }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function ChiusureList({ unita, dataVisura, onChange }) {
+  const baseId = useId();
+  if (!unita.chiusure?.length) return null;
+  return (
+    <div className="visura-chiusure">
+      <h4 className="visura-chiusure__titolo">Diritti da chiudere</h4>
+      <ul className="visura-diritti">
+        {unita.chiusure.map((c, idx) => {
+          const label = `${c.nominativo}: ${c.tipo_nome}${quotaLabel(c)}`;
+          const legata = Boolean(c.soggetto_key);
+          return (
+            <li key={c.relazione_id}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={c.selezionato}
+                  disabled={!unita.selezionato || legata}
+                  aria-describedby={`${baseId}-${idx}`}
+                  onChange={(e) => onChange(idx, { selezionato: e.target.checked })}
+                />
+                {' '}Chiudi {label}
+              </label>
+              <span id={`${baseId}-${idx}`} className="visura-muted">
+                {' '}· {MOTIVI_CHIUSURA[c.motivo] || c.motivo}{legata ? ', si chiude insieme al nuovo diritto' : ''}
+              </span>
+              {c.selezionato && unita.selezionato && (
+                <DataFine
+                  label={label}
+                  value={c.data_fine}
+                  min={c.data_inizio}
+                  max={legata ? minData(dataVisura, ieri()) : dataVisura}
+                  onChange={(v) => onChange(idx, { data_fine: v })}
+                />
+              )}
+              {c.origine_data && (
+                <p className="visura-muted visura-chiusure__origine">Data proposta da: {c.origine_data}</p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -112,7 +213,7 @@ const STATO = {
 
 const TOTALI_VUOTI = {
   unita_create: [], unita_aggiornate: [], soggetti_creati: 0, soggetti_aggiornati: 0,
-  diritti_creati: 0, documenti_allegati: 0,
+  diritti_creati: 0, diritti_chiusi: 0, documenti_allegati: 0,
 };
 
 let nextItemId = 0;
@@ -137,6 +238,7 @@ function sommaRisultati(items) {
       soggetti_creati: tot.soggetti_creati + r.soggetti_creati,
       soggetti_aggiornati: tot.soggetti_aggiornati + r.soggetti_aggiornati,
       diritti_creati: tot.diritti_creati + r.diritti_creati,
+      diritti_chiusi: tot.diritti_chiusi + (r.diritti_chiusi || 0),
       documenti_allegati: tot.documenti_allegati + r.documenti_allegati,
     };
   }, TOTALI_VUOTI);
@@ -296,9 +398,33 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
     modifiche: u.modifiche.map((m, i) => (i === idx ? { ...m, selezionato } : m)),
   }));
 
-  const toggleDiritto = (key, idx, selezionato) => updateUnita(key, (u) => ({
+  // A closure tied to a new right of the same soggetto follows it; a superseded right chosen as
+  // history brings its soggetto (the backend applies the same rules).
+  const toggleDiritto = (key, idx, selezionato) => setProposta((p) => {
+    const d = p.unita.find((u) => u.key === key).diritti[idx];
+    return {
+      ...p,
+      soggetti: d.superato && selezionato
+        ? p.soggetti.map((s) => (s.key === d.soggetto_key && !s.ambiguo ? { ...s, selezionato: true } : s))
+        : p.soggetti,
+      unita: p.unita.map((u) => (u.key !== key ? u : {
+        ...u,
+        diritti: u.diritti.map((x, i) => (i === idx ? { ...x, selezionato } : x)),
+        chiusure: (u.chiusure || []).map((c) => (
+          c.soggetto_key === d.soggetto_key && c.tipo_diritto === d.tipo_diritto ? { ...c, selezionato } : c
+        )),
+      })),
+    };
+  });
+
+  const setDataFineDiritto = (key, idx, data_fine) => updateUnita(key, (u) => ({
     ...u,
-    diritti: u.diritti.map((d, i) => (i === idx ? { ...d, selezionato } : d)),
+    diritti: u.diritti.map((d, i) => (i === idx ? { ...d, data_fine } : d)),
+  }));
+
+  const updateChiusura = (key, idx, patch) => updateUnita(key, (u) => ({
+    ...u,
+    chiusure: u.chiusure.map((c, i) => (i === idx ? { ...c, ...patch } : c)),
   }));
 
   const handleImport = async () => {
@@ -349,6 +475,13 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
     ...(proposta?.unita.filter((u) => u.azione === 'invariato').map((u) => `Immobile ${unitLabel(u)}`) || []),
   ];
   const tipoMancante = unitaNuove.some((u) => u.selezionato && !(u.tipo || '').trim());
+  const dataFineMancante = (proposta?.unita || []).some((u) => u.selezionato && (
+    (u.chiusure || []).some((c) => c.selezionato && !c.data_fine)
+    || u.diritti.some((d) => d.superato && d.selezionato && !d.data_fine)
+  ));
+  const bloccoImport = tipoMancante
+    ? 'Indica il tipo per ogni immobile da aggiungere'
+    : (dataFineMancante ? 'Indica la data di fine dei diritti selezionati' : null);
 
   // Embedded: rendered inside another modal (core DocumentoUpload), which
   // already provides the dialog frame.
@@ -487,7 +620,17 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
                         </label>
                       </div>
                     )}
-                    <DirittiList unita={u} onToggle={(idx, v) => toggleDiritto(u.key, idx, v)} />
+                    <DirittiList
+                      unita={u}
+                      dataVisura={proposta.data_visura}
+                      onToggle={(idx, v) => toggleDiritto(u.key, idx, v)}
+                      onDataFine={(idx, v) => setDataFineDiritto(u.key, idx, v)}
+                    />
+                    <ChiusureList
+                      unita={u}
+                      dataVisura={proposta.data_visura}
+                      onChange={(idx, patch) => updateChiusura(u.key, idx, patch)}
+                    />
                     <Avvisi avvisi={u.avvisi} />
                   </div>
                 ))}
@@ -535,7 +678,17 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
                         ))}
                       </ul>
                     )}
-                    <DirittiList unita={u} onToggle={(idx, v) => toggleDiritto(u.key, idx, v)} />
+                    <DirittiList
+                      unita={u}
+                      dataVisura={proposta.data_visura}
+                      onToggle={(idx, v) => toggleDiritto(u.key, idx, v)}
+                      onDataFine={(idx, v) => setDataFineDiritto(u.key, idx, v)}
+                    />
+                    <ChiusureList
+                      unita={u}
+                      dataVisura={proposta.data_visura}
+                      onChange={(idx, patch) => updateChiusura(u.key, idx, patch)}
+                    />
                     <Avvisi avvisi={u.avvisi} />
                   </div>
                 ))}
@@ -572,6 +725,7 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
                 <li>Anagrafiche create: {totali.soggetti_creati}</li>
                 <li>Anagrafiche completate: {totali.soggetti_aggiornati}</li>
                 <li>Diritti aggiunti: {totali.diritti_creati}</li>
+                <li>Diritti chiusi: {totali.diritti_chiusi}</li>
                 <li>Visure allegate: {totali.documenti_allegati}</li>
               </ul>
             )}
@@ -589,8 +743,8 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
           )}
           {fase === 'revisione' && (
             <>
-              {tipoMancante && !loading && (
-                <span className="visura-actions__hint">Indica il tipo per ogni immobile da aggiungere</span>
+              {bloccoImport && !loading && (
+                <span id="visura-blocco-import" className="visura-actions__hint">{bloccoImport}</span>
               )}
               <Button variant="secondary" onClick={salta} disabled={loading}>
                 {corrente < items.length - 1 ? 'Salta questa visura' : 'Salta'}
@@ -598,9 +752,9 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
               <Button
                 variant="primary"
                 onClick={handleImport}
-                disabled={loading || tipoMancante}
+                disabled={loading || Boolean(bloccoImport)}
                 loading={loading}
-                title={tipoMancante ? 'Indica il tipo per tutti gli immobili da aggiungere' : undefined}
+                aria-describedby={bloccoImport && !loading ? 'visura-blocco-import' : undefined}
               >
                 {loading ? 'Importazione…' : 'Importa'}
               </Button>

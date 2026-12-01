@@ -35,7 +35,7 @@ from .parser_sintetica import (
     _parse_intestato_line,
     _word_pos,
 )
-from .text import normalize_categoria, parse_it_date, parse_it_decimal, split_lines
+from .text import assegna_atto, normalize_categoria, parse_it_date, parse_it_decimal, split_lines, testo_derivanti
 from .totali import totali_tabellare
 
 _COMUNE = re.compile(r"Comune di (.+?)\s*\(\s*Codice:\s*(\w+)\s*\)")
@@ -106,6 +106,8 @@ def parse_immobile(text: str) -> VisuraParsed:
             continue
         if mode == "intest":
             if _END_INTEST.match(line):
+                if line.strip().startswith("DATI DERIVANTI DA"):
+                    assegna_atto(intestati, testo_derivanti(lines, i))
                 mode = None
                 continue
             intestato = _parse_intestato_line(line)

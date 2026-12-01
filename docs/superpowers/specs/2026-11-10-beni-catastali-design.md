@@ -442,12 +442,17 @@ Ogni fase si rilascia da sola.
      `docs/superpowers/plans/2026-11-27-beni-fase4b-documenti-interfaccia.md`): documenti sui rami (tipologie per
      `entity_type`), documenti dei rami antenati sulla scheda del bene,
      relazioni ereditate sulla scheda del ramo, rifiniture dell'albero.
-   - **4c, selettore e applica a tutti**: selettore unico di beni e rami
-     (paginato); in costi/ricavi, contratti e calcoli si scelgono solo beni,
-     mai rami. "Applica a tutti i beni del ramo" per i diritti reali con
-     anteprima e creazione in un'unica transazione; il controllo "le quote
-     supererebbero l'intero" usa le frazioni esatte della fase 3.
-5. **Import visure dei terreni** e proposta fabbricato ↔ particella.
+   - **4c, import visure** (anticipata dalla fase 5; piano
+     `docs/superpowers/plans/2026-12-01-import-visure-terreni-e-diritti.md`):
+     visure compatte e controllo dei totali (fatta il 2026-12-01), poi
+     4c-1 diritti (ordine delle visure, chiusura proposta dei diritti
+     superati), 4c-2 terreni, 4c-3 ruralità e proposta fabbricato ↔
+     particella. Gli enti urbani non si creano come terreni.
+5. **Selettore e applica a tutti** (era la 4c): selettore unico di beni e
+   rami (paginato); in costi/ricavi, contratti e calcoli si scelgono solo
+   beni, mai rami. "Applica a tutti i beni del ramo" per i diritti reali con
+   anteprima e creazione in un'unica transazione; il controllo "le quote
+   supererebbero l'intero" usa le frazioni esatte della fase 3.
 
 ## Domande aperte
 

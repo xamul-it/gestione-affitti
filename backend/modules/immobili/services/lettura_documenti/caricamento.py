@@ -29,13 +29,14 @@ from .. import upload_temporanei
 from ..variazioni_catastali import registra_variazioni
 from ..visura import VisuraFormatError
 from ..visura.text import pdf_to_text
+from ..visura_import_service import PERMESSI_IMPORT
 from .abbinamento import CAMPI_CONFRONTO, abbina_unita, differenze
 from .lettori import CLASSI_ENERGETICHE, LETTORI, normalizza, riconosci_tipo, spec_per_codice
 from .motore import applica
 
 logger = logging.getLogger(__name__)
 
-PERMESSI_VISURA = ("documenti.write", "soggetto.create", "soggetto.edit")
+PERMESSI_VISURA = PERMESSI_IMPORT  # the same as the visura import it hands over to
 MSG_TIPO = "Tipo di documento non riconosciuto: sceglilo"
 MSG_IMMOBILE = "Immobile non trovato dai dati del documento: sceglilo"
 MSG_VISURA_PERMESSO = "Serve il permesso di import visure"

@@ -32,14 +32,17 @@ from ..services.visura_import_service import (
     VisuraImportError,
     apply_proposal,
     build_proposal,
+    PERMESSI_IMPORT,
     merge_client_choices,
+    permessi_necessari,
 )
 
 router = APIRouter(prefix="/unita-immobiliari/import-visura", tags=["Import visura catastale"])
 logger = logging.getLogger(__name__)
 
-# Apply creates/updates anagrafiche, unità, diritti and attaches documents.
-REQUIRED_PERMISSIONS = ["documenti.write", "soggetto.create", "soggetto.edit"]
+# Apply creates/updates anagrafiche, unità, diritti and attaches documents; the permissions of the
+# beni it writes (immobile.create / immobile.edit) are checked on the confirmed proposal.
+REQUIRED_PERMISSIONS = list(PERMESSI_IMPORT)
 TIPI_DOCUMENTO_SUPPORTATI = {"VISURA_CATASTALE"}
 MAX_SIZE = 10 * 1024 * 1024
 EXPIRED_MSG = "Upload scaduto o non trovato, ricarica la visura"
@@ -107,7 +110,11 @@ def apply_import_visura(
         # Values always come from the PDF re-parsed server-side; the client
         # only contributes its selections and the editable fields.
         proposta = merge_client_choices(build_proposal(db, visura), body.proposta)
-        result = apply_proposal(db, proposta, content, filename, tenant_schema)
+        mancanti = sorted(p for p in permessi_necessari(proposta)
+                          if current_user is not None and not current_user.has_permission(p))
+        if mancanti:
+            raise HTTPException(status_code=403, detail=f"Permessi insufficienti per questo import: {', '.join(mancanti)}")
+        result = apply_proposal(db, proposta, content, filename, tenant_schema, user_id=getattr(current_user, "id", None))
     except VisuraImportError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     except IntegrityError:
