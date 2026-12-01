@@ -24,7 +24,7 @@ function cosaSale(ramo) {
   const dove = ramo.percorso.length > 1
     ? `salgono in ${ramo.percorso[ramo.percorso.length - 2].nome}`
     : 'restano al livello più alto';
-  return `${rami} e ${beni} ${dove}. Se il raggruppamento ha relazioni o documenti non si può eliminare: archivialo.`;
+  return `${rami} e ${beni} ${dove}. Se il raggruppamento ha relazioni, documenti o scadenze non si può eliminare: archivialo.`;
 }
 
 /** /raggruppamenti/:id: path, sub-rami, beni and the ramo's own relations (inherited by its beni). */

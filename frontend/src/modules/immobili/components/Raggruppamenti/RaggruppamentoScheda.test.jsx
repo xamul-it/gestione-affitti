@@ -93,12 +93,12 @@ describe('RaggruppamentoScheda', () => {
 
   it('shows the server message when the ramo cannot be deleted', async () => {
     raggruppamentiAPI.delete.mockRejectedValue({
-      response: { status: 409, data: { detail: 'Il raggruppamento ha relazioni o documenti: archivialo' } },
+      response: { status: 409, data: { detail: 'Il raggruppamento ha relazioni, documenti o scadenze: archivialo' } },
     });
     renderScheda();
     await screen.findByRole('heading', { name: 'Edificio A', level: 2 });
     fireEvent.click(screen.getByRole('button', { name: 'Elimina' }));
     fireEvent.click(screen.getByRole('button', { name: 'Elimina definitivamente' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Il raggruppamento ha relazioni o documenti: archivialo');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Il raggruppamento ha relazioni, documenti o scadenze: archivialo');
   });
 });

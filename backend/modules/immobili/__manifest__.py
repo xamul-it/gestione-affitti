@@ -7,7 +7,8 @@ Conforme agli standard di architettura moduli v1.0
 IMMOBILE = ["IMMOBILE"]
 RELAZIONE = ["RELAZIONE"]
 IMMOBILE_E_RELAZIONE = ["IMMOBILE", "RELAZIONE"]
-# Tenancies and assignments also go on a raggruppamento (inherited by its beni); rights only on beni.
+# Tenancies, assignments and the documents of shared parts also go on a raggruppamento (inherited by
+# its beni); rights and the documents of a single cadastral unit only on beni.
 BENE_O_RAMO = ["IMMOBILE", "RAGGRUPPAMENTO"]
 
 # Relation types on beni (units and land parcels), by family: (codice, nome, descrizione).
@@ -131,26 +132,26 @@ manifest = {
          "sottotipi": ["COMPRAVENDITA", "SUCCESSIONE", "DONAZIONE"]},
         {"codice": "CONFORMITA_IMPIANTO", "nome": "Dichiarazione di conformità impianto",
          "descrizione": "DM 37/2008",
-         "categoria": "immobiliare", "entity_types": IMMOBILE, "regime": "SOSTITUTIVO",
+         "categoria": "immobiliare", "entity_types": BENE_O_RAMO, "regime": "SOSTITUTIVO",
          "sottotipi": ["ELETTRICO", "GAS", "TERMICO", "IDRICO"]},
         {"codice": "LIBRETTO_IMPIANTO", "nome": "Libretto impianto termico / controllo",
          "descrizione": "Indicare come scadenza la data del prossimo controllo",
-         "categoria": "immobiliare", "entity_types": IMMOBILE, "regime": "CUMULATIVO",
+         "categoria": "immobiliare", "entity_types": BENE_O_RAMO, "regime": "CUMULATIVO",
          "scadenza": {"manuale": True}, "promemoria_giorni": [90, 30]},
         {"codice": "AGIBILITA", "nome": "Agibilità / abitabilità",
-         "categoria": "immobiliare", "entity_types": IMMOBILE, "regime": "SOSTITUTIVO"},
+         "categoria": "immobiliare", "entity_types": BENE_O_RAMO, "regime": "SOSTITUTIVO"},
         {"codice": "TITOLO_EDILIZIO", "nome": "Titolo edilizio",
          "descrizione": "Permesso di costruire, SCIA, CILA, condono",
-         "categoria": "immobiliare", "entity_types": IMMOBILE, "regime": "CUMULATIVO"},
+         "categoria": "immobiliare", "entity_types": BENE_O_RAMO, "regime": "CUMULATIVO"},
         {"codice": "POLIZZA_FABBRICATO", "nome": "Polizza assicurativa fabbricato",
-         "categoria": "immobiliare", "entity_types": IMMOBILE, "regime": "SOSTITUTIVO",
+         "categoria": "immobiliare", "entity_types": BENE_O_RAMO, "regime": "SOSTITUTIVO",
          "scadenza": {"manuale": True}, "promemoria_giorni": [90, 30]},
         # Land parcels (spec beni catastali, obiettivo 8).
         {"codice": "ESTRATTO_MAPPA", "nome": "Estratto di mappa",
-         "categoria": "immobiliare", "entity_types": IMMOBILE, "regime": "SOSTITUTIVO"},
+         "categoria": "immobiliare", "entity_types": BENE_O_RAMO, "regime": "SOSTITUTIVO"},
         {"codice": "CDU", "nome": "Certificato di destinazione urbanistica",
          "descrizione": "Valido un anno dal rilascio (L. 47/1985 art. 18)",
-         "categoria": "immobiliare", "entity_types": IMMOBILE, "regime": "SOSTITUTIVO",
+         "categoria": "immobiliare", "entity_types": BENE_O_RAMO, "regime": "SOSTITUTIVO",
          "scadenza": {"mesi": 12, "da": "data_riferimento"}, "promemoria_giorni": [30]},
         {"codice": "CONTRATTO_AFFITTO_AGRARIO", "nome": "Contratto di affitto agrario",
          "categoria": "immobiliare", "entity_types": IMMOBILE_E_RELAZIONE, "regime": "CUMULATIVO"},
@@ -161,7 +162,7 @@ manifest = {
          "descrizione": "Delega della gestione dell'impianto termico a un terzo responsabile",
          "categoria": "immobiliare", "entity_types": RELAZIONE, "regime": "CUMULATIVO"},
         {"codice": "ALTRO_IMMOBILE", "nome": "Altro documento",
-         "categoria": "immobiliare", "entity_types": IMMOBILE, "regime": "CUMULATIVO"},
+         "categoria": "immobiliare", "entity_types": BENE_O_RAMO, "regime": "CUMULATIVO"},
     ],
     "optional_depends": [],
 

@@ -6,7 +6,7 @@ docs/superpowers/specs/2026-11-10-beni-catastali-design.md ("Raggruppamenti").
 - No dates on membership: the tree is today's tree.
 - Archiving (attivo = false) is the normal action and is reversible; nothing
   goes into an archived ramo. Deleting is the exception: only a ramo with no
-  relation (open or closed) and no document; its children move up.
+  relation (open or closed), document or deadline; its children move up.
 
 Flushes, never commits: the caller owns the transaction.
 ValueError = invalid input, LookupError = not found.
@@ -30,11 +30,11 @@ TIPI_RAGGRUPPAMENTO: dict[str, str] = {
 
 CICLO = "Un raggruppamento non può stare dentro se stesso o un suo sottoraggruppamento"
 ARCHIVIATO = "Il raggruppamento è archiviato"
-NON_CANCELLABILE = "Il raggruppamento ha relazioni o documenti: archivialo"
+NON_CANCELLABILE = "Il raggruppamento ha relazioni, documenti o scadenze: archivialo"
 
 
 class RamoNonCancellabile(ValueError):
-    """The ramo has relations or documents: it can only be archived (409)."""
+    """The ramo has relations, documents or deadlines: it can only be archived (409)."""
 
 
 def _tipo(tipo: str) -> str:
@@ -135,18 +135,20 @@ def sposta_bene(db: Session, bene: Bene, raggruppamento_id: Optional[int]) -> Be
     return bene
 
 
-def ha_relazioni_o_documenti(db: Session, raggruppamento_id: int) -> bool:
-    params = {"t": ENTITY_TYPE, "id": raggruppamento_id}
-    return any(
-        db.execute(text(f"SELECT 1 FROM {tabella} WHERE entity_type = :t AND entity_id = :id LIMIT 1"),
-                   params).first()
-        for tabella in ("core_relazioni", "core_documenti")
-    )
+def ha_storia(db: Session, raggruppamento_id: int) -> bool:
+    """Relations (open or closed), documents (current or superseded) or deadlines, but not the
+    cancelled ones: cancelling a deadline is how it is deleted."""
+    return bool(db.execute(text("""
+        SELECT EXISTS (SELECT 1 FROM core_relazioni WHERE entity_type = :t AND entity_id = :id)
+            OR EXISTS (SELECT 1 FROM core_documenti WHERE entity_type = :t AND entity_id = :id)
+            OR EXISTS (SELECT 1 FROM core_scadenze WHERE upper(entity_type) = :t AND entity_id = :id
+                       AND stato <> 'CANCELLATA')
+    """), {"t": ENTITY_TYPE, "id": raggruppamento_id}).scalar())
 
 
 def cancella_raggruppamento(db: Session, ramo: Raggruppamento) -> dict:
     """Deletes an empty-of-history ramo; its children (rami and beni) move to its parent."""
-    if ha_relazioni_o_documenti(db, ramo.id):
+    if ha_storia(db, ramo.id):
         raise RamoNonCancellabile(NON_CANCELLABILE)
     params = {"id": ramo.id, "padre": ramo.padre_id}
     rami = db.execute(text("UPDATE immo_raggruppamenti SET padre_id = :padre WHERE padre_id = :id"), params).rowcount

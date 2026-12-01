@@ -330,9 +330,18 @@ def _immobile_labels(db, ids):
     return etichette
 
 
+def _raggruppamento_labels(db, ids):
+    from .models import Raggruppamento
+    from .services.raggruppamenti import TIPI_RAGGRUPPAMENTO
+    rows = db.query(Raggruppamento.id, Raggruppamento.nome, Raggruppamento.tipo) \
+        .filter(Raggruppamento.id.in_(ids)).all()
+    return {r.id: f"{r.nome} ({TIPI_RAGGRUPPAMENTO.get(r.tipo, r.tipo)})" for r in rows}
+
+
 def _register_entity_labels():
     from app.core.platform_services.entity_label_registry import entity_label_registry
     entity_label_registry.register("IMMOBILE", _immobile_labels)
+    entity_label_registry.register("RAGGRUPPAMENTO", _raggruppamento_labels)
 
 
 _register_entity_labels()

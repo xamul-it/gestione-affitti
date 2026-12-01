@@ -166,7 +166,7 @@ def test_delete_ramo_con_relazioni(ctx):
     _rel_ramo(client, e, a, "manutentore")
     res = client.delete(f"/api/v1/raggruppamenti/{e.id}")
     assert res.status_code == 409
-    assert res.json()["detail"] == "Il raggruppamento ha relazioni o documenti: archivialo"
+    assert res.json()["detail"] == "Il raggruppamento ha relazioni, documenti o scadenze: archivialo"
 
 
 def test_delete_ramo_vuoto(ctx):
