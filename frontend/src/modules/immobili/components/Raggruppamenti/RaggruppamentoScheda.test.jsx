@@ -162,4 +162,17 @@ describe('RaggruppamentoScheda', () => {
     rispondi({ data: { ...dettaglio, id: 3, nome: 'Cantine', figli: [], beni: [] } });
     expect(await screen.findByRole('heading', { name: 'Cantine', level: 2 })).toBeInTheDocument();
   });
+
+  it('shows the warnings of a fondo', async () => {
+    raggruppamentiAPI.getById.mockResolvedValue({ data: { ...dettaglio, tipo: 'FONDO', avvisi: ['FO-001: non risulta fabbricato rurale'] } });
+    renderScheda();
+    expect(await screen.findByRole('status')).toHaveTextContent('FO-001: non risulta fabbricato rurale');
+  });
+
+  it('has no warning box without warnings', async () => {
+    raggruppamentiAPI.getById.mockResolvedValue({ data: { ...dettaglio, avvisi: [] } });
+    renderScheda();
+    await screen.findByRole('heading', { name: 'Edificio A', level: 2 });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
 });

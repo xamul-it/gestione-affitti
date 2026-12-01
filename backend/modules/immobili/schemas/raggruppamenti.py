@@ -58,6 +58,7 @@ class RaggruppamentoDettaglio(RamoBase):
     percorso: List[PassoPercorso]
     figli: List[RamoBase]
     beni: List[BeneNelRamo]
+    avvisi: List[str]  # only on a FONDO
     cancellabile: bool  # no relations, documents or deadlines
 
 

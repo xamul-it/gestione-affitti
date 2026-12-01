@@ -172,4 +172,16 @@ describe('BeneScheda', () => {
     await screen.findByText('Pannello documenti IMMOBILE 5');
     expect(screen.queryByTestId('documenti-ramo')).not.toBeInTheDocument();
   });
+
+  it('shows the rurality annotation of a unit only when there is one', async () => {
+    unitaImmobiliariAPI.getById.mockResolvedValue({ data: { ...unita, ruralita: 'STRUMENTALE' } });
+    const { unmount } = renderAt('/beni/5');
+    expect(await screen.findByText('Annotazione di ruralità')).toBeInTheDocument();
+    expect(screen.getByText('Strumentale')).toBeInTheDocument();
+    unmount();
+    unitaImmobiliariAPI.getById.mockResolvedValue({ data: unita });
+    renderAt('/beni/5');
+    await screen.findByText('A/3');
+    expect(screen.queryByText('Annotazione di ruralità')).not.toBeInTheDocument();
+  });
 });

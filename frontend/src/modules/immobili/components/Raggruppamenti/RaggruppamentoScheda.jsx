@@ -131,6 +131,11 @@ function Scheda({ ramoId }) {
         </div>
       </header>
 
+      {ramo.avvisi?.length > 0 && (
+        <ul className="scheda-avvisi" role="status">
+          {ramo.avvisi.map((a) => <li key={a}>{a}</li>)}
+        </ul>
+      )}
       {azioneErr && <div className="scheda-error" role="alert">{azioneErr}</div>}
       {sposta && (
         <SceltaRamo

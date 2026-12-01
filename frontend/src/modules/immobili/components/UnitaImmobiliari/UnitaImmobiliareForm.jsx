@@ -2,6 +2,7 @@ import { Button } from '../../../../components/UI';
 import { useState, useEffect } from 'react';
 import { unitaImmobiliariAPI, categorieCatastaliAPI } from '../../services/immobiliAPI';
 import { formatApiError } from '../../../../utils/errorHandling';
+import { RURALITA } from '../../utils/ruralita';
 import { Link } from 'react-router-dom';
 import SpeseRicorrentiSection from '../SpeseRicorrenti/SpeseRicorrentiSection';
 
@@ -72,6 +73,7 @@ function UnitaImmobiliareForm({ unitaImmobiliare, onClose, showSchedaLink = true
     locali: '',
     piano: '',
     rendita_catastale: '',
+    ruralita: '',
     foglio: '',
     particella: '',
     subalterno: '',
@@ -145,6 +147,7 @@ function UnitaImmobiliareForm({ unitaImmobiliare, onClose, showSchedaLink = true
         rendita_catastale: formData.rendita_catastale === '' ? null : formData.rendita_catastale,
         condominio_id: formData.condominio_id === '' ? null : formData.condominio_id,
         categoria_catastale_id: formData.categoria_catastale_id === '' ? null : formData.categoria_catastale_id,
+        ruralita: formData.ruralita || null,
         // Convert string numbers to actual numbers
         ...(formData.superficie_mq !== '' && { superficie_mq: parseFloat(formData.superficie_mq) }),
         ...(formData.locali !== '' && { locali: parseInt(formData.locali) }),
@@ -310,6 +313,23 @@ function UnitaImmobiliareForm({ unitaImmobiliare, onClose, showSchedaLink = true
                 value={formData.rendita_catastale}
                 onChange={handleChange}
               />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="unita-ruralita">Annotazione di ruralità in catasto</label>
+              <select
+                id="unita-ruralita"
+                name="ruralita"
+                value={formData.ruralita || ''}
+                onChange={handleChange}
+                aria-describedby="unita-ruralita-aiuto"
+              >
+                <option value="">—</option>
+                {Object.entries(RURALITA).map(([codice, nome]) => <option key={codice} value={codice}>{nome}</option>)}
+              </select>
+              <small id="unita-ruralita-aiuto">
+                Le unità in D/10 sono rurali senza annotazione.
+              </small>
             </div>
           </div>
 
