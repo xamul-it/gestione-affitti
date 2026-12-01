@@ -63,14 +63,14 @@ describe('RaggruppamentiAlbero', () => {
 
   it('collapses a ramo and remembers it', async () => {
     const { unmount } = renderAlbero();
-    const comprimi = await screen.findByRole('button', { name: 'Comprimi Complesso Forlì' });
+    const comprimi = await screen.findByRole('button', { name: 'Contenuto di Complesso Forlì' });
     expect(comprimi).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(comprimi);
     expect(screen.queryByRole('link', { name: 'Edificio A' })).not.toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem('immobili.raggruppamenti.chiusi'))).toEqual([1]);
     unmount();
     renderAlbero();
-    const espandi = await screen.findByRole('button', { name: 'Espandi Complesso Forlì' });
+    const espandi = await screen.findByRole('button', { name: 'Contenuto di Complesso Forlì' });
     expect(espandi).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(espandi);
     expect(screen.getByRole('link', { name: 'Edificio A' })).toBeInTheDocument();
@@ -89,7 +89,7 @@ describe('RaggruppamentiAlbero', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('bloccato'); });
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('bloccato'); });
     renderAlbero();
-    fireEvent.click(await screen.findByRole('button', { name: 'Comprimi Complesso Forlì' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Contenuto di Complesso Forlì' }));
     expect(screen.queryByRole('link', { name: 'Edificio A' })).not.toBeInTheDocument();
   });
 
@@ -107,9 +107,25 @@ describe('RaggruppamentiAlbero', () => {
     const casella = screen.getByLabelText('Mostra archiviati');
     fireEvent.click(casella);
     expect(await screen.findByText('Aggiornamento…')).toHaveAttribute('aria-live', 'polite');
-    expect(casella).toBeDisabled();
+    expect(casella).toBeEnabled(); // disabling it would drop the keyboard focus
     rispondi({ data: albero });
-    await waitFor(() => expect(casella).toBeEnabled());
-    expect(screen.queryByText('Aggiornamento…')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Aggiornamento…')).not.toBeInTheDocument());
+  });
+
+  it('a late answer to an older request does not replace the current tree', async () => {
+    renderAlbero();
+    await screen.findByText('Complesso Forlì');
+    const risposte = [];
+    raggruppamentiAPI.getAll.mockImplementation(() => new Promise((ok) => { risposte.push(ok); }));
+    const casella = screen.getByLabelText('Mostra archiviati');
+    fireEvent.click(casella); // with archived
+    fireEvent.click(casella); // and back
+    const ramo = (nome) => ({ data: [{ id: 7, tipo: 'ALTRO', nome, attivo: true, figli: [], beni: [] }] });
+    risposte[1](ramo('Attuale'));
+    await screen.findByText('Attuale');
+    risposte[0](ramo('Vecchio'));
+    await new Promise((ok) => { setTimeout(ok, 20); });
+    expect(screen.getByText('Attuale')).toBeInTheDocument();
+    expect(screen.queryByText('Vecchio')).not.toBeInTheDocument();
   });
 });

@@ -108,4 +108,10 @@ describe('DocumentiPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Elimina' }));
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
   });
+
+  it('can be a sub-section, with a lower heading', async () => {
+    documentiAPI.list.mockResolvedValue({ data: [doc({})] });
+    render(<DocumentiPanel entityType="RAGGRUPPAMENTO" entityId={2} title="Documenti di Corte" headingLevel={4} />);
+    expect(await screen.findByRole('heading', { name: 'Documenti di Corte', level: 4 })).toBeInTheDocument();
+  });
 });

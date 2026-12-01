@@ -87,10 +87,11 @@ function RigaDocumento({ documento, tipo, storico = [], onPreview, onDelete }) {
  *
  * readOnly: no upload nor delete. nascondiSeVuoto: renders nothing until there
  * is a document (or an error) to show. azioneExtra: node in the header, e.g. a
- * link to where the documents are managed. onChange: after an upload or a delete.
+ * link to where the documents are managed. headingLevel: 4 when the panel is a sub-section. onChange: after an upload or a delete.
  */
 export default function DocumentiPanel({
   entityType, entityId, title = 'Documenti', readOnly = false, nascondiSeVuoto = false, azioneExtra = null, onChange,
+  headingLevel = 3,
 }) {
   const [tipi, setTipi] = useState([]);
   const [documenti, setDocumenti] = useState([]);
@@ -153,12 +154,13 @@ export default function DocumentiPanel({
   };
 
   if (!entityId) return null;
+  const Titolo = `h${headingLevel}`;
   if (nascondiSeVuoto && !error && righe.length === 0) return null;
 
   return (
     <section className="doc-panel" aria-labelledby={titleId}>
       <header className="doc-panel__header">
-        <h3 id={titleId}>{title}</h3>
+        <Titolo id={titleId}>{title}</Titolo>
         {azioneExtra}
         {!readOnly && (
           <Button variant="secondary" size="sm" onClick={() => setUpload(true)}>

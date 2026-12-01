@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { Button } from '../../../../components/UI';
@@ -40,12 +40,12 @@ function Nodo({ ramo, chiusi, onToggle }) {
   return (
     <li className={ramo.attivo ? undefined : 'is-archiviato'}>
       <div className="albero-rami__ramo">
-        {pieno && (
+        {pieno ? (
           <button type="button" className="albero-rami__toggle" aria-expanded={aperto}
-            aria-label={`${aperto ? 'Comprimi' : 'Espandi'} ${ramo.nome}`} onClick={() => onToggle(ramo.id)}>
+            aria-label={`Contenuto di ${ramo.nome}`} onClick={() => onToggle(ramo.id)}>
             <Freccia size={16} aria-hidden="true" />
           </button>
-        )}
+        ) : <span className="albero-rami__spazio" aria-hidden="true" />}
         <Link to={`/raggruppamenti/${ramo.id}`}>{ramo.nome}</Link>
         <span className="albero-rami__tipo">{etichettaTipo(ramo.tipo)}</span>
         {!ramo.attivo && <span className="scheda-muted">(archiviato)</span>}
@@ -55,6 +55,7 @@ function Nodo({ ramo, chiusi, onToggle }) {
           {ramo.figli.map((f) => <Nodo key={f.id} ramo={f} chiusi={chiusi} onToggle={onToggle} />)}
           {ramo.beni.map((b) => (
             <li key={`b-${b.id}`} className="albero-rami__bene">
+              <span className="albero-rami__spazio" aria-hidden="true" />
               <Link to={`/beni/${b.id}`}>{b.codice}{b.descrizione ? ` · ${b.descrizione}` : ''}</Link>
               <span className="scheda-muted">{b.tipo_bene === 'TERRENO' ? 'Terreno' : 'Unità immobiliare'}</span>
             </li>
@@ -74,19 +75,23 @@ export default function RaggruppamentiAlbero() {
   const [error, setError] = useState(null);
   const [nuovo, setNuovo] = useState(false);
   const [chiusi, setChiusi] = useState(leggiChiusi);
+  const richiesta = useRef(0); // only the answer to the last request counts
   const toast = useToast();
 
   const carica = useCallback(async () => {
+    richiesta.current += 1;
+    const questa = richiesta.current;
     setLoading(true);
     try {
       const r = await raggruppamentiAPI.getAll({ vista: 'albero', includi_archiviati: archiviati });
+      if (questa !== richiesta.current) return;
       setAlbero(r.data || []);
       setCaricato(true);
       setError(null);
     } catch (err) {
-      setError(formatApiError(err));
+      if (questa === richiesta.current) setError(formatApiError(err));
     } finally {
-      setLoading(false);
+      if (questa === richiesta.current) setLoading(false);
     }
   }, [archiviati]);
 
@@ -110,10 +115,10 @@ export default function RaggruppamentiAlbero() {
       </header>
       <div className="scheda-card">
         <label className="collegamenti__storico">
-          <input type="checkbox" checked={archiviati} disabled={loading && caricato} onChange={(e) => setArchiviati(e.target.checked)} />
+          <input type="checkbox" checked={archiviati} onChange={(e) => setArchiviati(e.target.checked)} />
           Mostra archiviati
         </label>
-        <p className="scheda-muted" aria-live="polite">{loading && caricato ? 'Aggiornamento…' : ''}</p>
+        <span className="albero-rami__stato" aria-live="polite">{loading && caricato ? 'Aggiornamento…' : ''}</span>
         {error && !caricato && <ErrorMessage message={error} onRetry={carica} />}
         {error && caricato && <div className="scheda-error" role="alert">{error}</div>}
         {loading && !caricato && !error && <LoadingSpinner message="Caricamento raggruppamenti…" />}

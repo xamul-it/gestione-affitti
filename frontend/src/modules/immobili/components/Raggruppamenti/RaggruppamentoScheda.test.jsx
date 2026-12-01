@@ -149,4 +149,17 @@ describe('RaggruppamentoScheda', () => {
     const percorso = await screen.findByRole('navigation', { name: 'Percorso del raggruppamento' });
     expect(percorso).toHaveTextContent('Livello più alto');
   });
+
+  it('never shows one ramo while acting on another', async () => {
+    let rispondi;
+    raggruppamentiAPI.getById.mockImplementation((id) => (id === 2
+      ? Promise.resolve({ data: dettaglio }) : new Promise((ok) => { rispondi = ok; })));
+    renderScheda();
+    fireEvent.click(await screen.findByRole('link', { name: 'Cantine' }));
+    await waitFor(() => expect(raggruppamentiAPI.getById).toHaveBeenCalledWith(3));
+    expect(screen.queryByRole('heading', { name: 'Edificio A', level: 2 })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Elimina' })).not.toBeInTheDocument();
+    rispondi({ data: { ...dettaglio, id: 3, nome: 'Cantine', figli: [], beni: [] } });
+    expect(await screen.findByRole('heading', { name: 'Cantine', level: 2 })).toBeInTheDocument();
+  });
 });

@@ -60,6 +60,17 @@
   cursor: pointer;
 }
 
+/* Keeps the names aligned where there is nothing to expand. */
+.raggruppamenti .albero-rami__spazio {
+  flex: 0 0 44px;
+}
+
+.raggruppamenti .albero-rami__stato {
+  margin-left: var(--space-3);
+  font-size: var(--font-size-small);
+  color: var(--gray-600);
+}
+
 .raggruppamenti .albero-rami__toggle:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--color-focus-ring);
@@ -73,6 +84,11 @@
   .raggruppamenti .albero-rami ul {
     margin-left: var(--space-2);
     padding-left: var(--space-2);
+  }
+
+  /* Narrow screens: less indent, same 44px target. */
+  .raggruppamenti .albero-rami__spazio {
+    display: none;
   }
 }
 

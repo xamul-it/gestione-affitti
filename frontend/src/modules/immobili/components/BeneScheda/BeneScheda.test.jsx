@@ -11,10 +11,10 @@ vi.mock('../../services/immobiliAPI', () => ({
   raggruppamentiAPI: { getAll: vi.fn() },
 }));
 vi.mock('../../../../core/components/Documenti/DocumentiPanel', () => ({
-  default: ({ entityType, entityId, title, readOnly, nascondiSeVuoto, azioneExtra }) => (
+  default: ({ entityType, entityId, title, readOnly, nascondiSeVuoto, azioneExtra, headingLevel }) => (
     <div>
       <span>Pannello documenti {entityType} {entityId}</span>
-      {readOnly && nascondiSeVuoto && <p data-testid="documenti-ramo">{title} {azioneExtra}</p>}
+      {readOnly && nascondiSeVuoto && headingLevel === 4 && <p data-testid="documenti-ramo">{title} {azioneExtra}</p>}
     </div>
   ),
 }));

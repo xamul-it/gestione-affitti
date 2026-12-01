@@ -171,10 +171,11 @@ export default function BeneScheda() {
             entityType="RAGGRUPPAMENTO"
             entityId={r.id}
             title={`Documenti di ${r.nome}`}
+            headingLevel={4}
             readOnly
             nascondiSeVuoto
             azioneExtra={(
-              <Link to={`/raggruppamenti/${r.id}`} aria-label={`Gestisci nel raggruppamento ${r.nome}`}>
+              <Link className="doc-panel__azione" to={`/raggruppamenti/${r.id}`} aria-label={`Gestisci nel raggruppamento ${r.nome}`}>
                 Gestisci nel raggruppamento
               </Link>
             )}

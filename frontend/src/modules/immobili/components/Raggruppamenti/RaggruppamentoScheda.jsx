@@ -32,7 +32,11 @@ function cosaSale(ramo) {
 /** /raggruppamenti/:id: path, sub-rami, beni, relations (own and from above), documents and deadlines. */
 export default function RaggruppamentoScheda() {
   const { id } = useParams();
-  const ramoId = Number(id);
+  // Remounted on each ramo: the old one never stays on screen while the actions target the new one.
+  return <Scheda key={id} ramoId={Number(id)} />;
+}
+
+function Scheda({ ramoId }) {
   const navigate = useNavigate();
   const [ramo, setRamo] = useState(null);
   const [error, setError] = useState(null);
