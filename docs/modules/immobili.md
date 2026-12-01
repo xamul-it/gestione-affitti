@@ -196,6 +196,10 @@ Tipologie dichiarate nel manifest (spec
   nascono sul raggruppamento; l'etichetta è `nome (tipo)`. Visura, planimetria,
   variazioni e APE restano solo sul bene. Limite noto: come per i beni, i
   documenti chiedono solo i permessi `documenti.*` (issue #3).
+  La scheda del raggruppamento ha documenti e scadenze propri; la scheda del
+  bene mostra in sola lettura quelli dei raggruppamenti superiori (anche
+  archiviati), dal più vicino; `/immobili/documenti` li elenca con quelli dei
+  beni. Nell'albero i raggruppamenti si comprimono (ricordato nel browser).
 - Oggetto `RELAZIONE`: un documento può essere collegato a una relazione del
   core (`entity_id` = `core_relazioni.id`), per esempio un diritto o un
   affitto. Una tipologia non ammessa per l'oggetto viene rifiutata dall'upload
