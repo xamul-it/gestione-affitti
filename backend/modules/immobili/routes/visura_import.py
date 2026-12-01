@@ -40,12 +40,17 @@ from ..services.visura_import_service import (
 router = APIRouter(prefix="/unita-immobiliari/import-visura", tags=["Import visura catastale"])
 logger = logging.getLogger(__name__)
 
-# Apply creates/updates anagrafiche, unità, diritti and attaches documents; the permissions of the
-# beni it writes (immobile.create / immobile.edit) are checked on the confirmed proposal.
+# Apply creates/updates anagrafiche, beni, diritti and attaches documents; the permissions of the
+# beni it writes (immobile.* / terreno.* create and edit) are checked on the confirmed proposal.
+# Land parcels are proposed only to who can see them (terreno.view).
 REQUIRED_PERMISSIONS = list(PERMESSI_IMPORT)
 TIPI_DOCUMENTO_SUPPORTATI = {"VISURA_CATASTALE"}
 MAX_SIZE = 10 * 1024 * 1024
 EXPIRED_MSG = "Upload scaduto o non trovato, ricarica la visura"
+
+
+def _vede_terreni(user) -> bool:
+    return user is None or user.has_permission("terreno.view")
 
 
 def _require_tenant(tenant_schema: Optional[str]) -> str:
@@ -78,7 +83,7 @@ def preview_import_visura(
     except VisuraFormatError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
 
-    proposta = build_proposal(db, visura)
+    proposta = build_proposal(db, visura, includi_terreni=_vede_terreni(current_user))
 
     _purge_old_uploads(tenant_schema)
     token = uuid.uuid4().hex
@@ -109,7 +114,8 @@ def apply_import_visura(
     try:
         # Values always come from the PDF re-parsed server-side; the client
         # only contributes its selections and the editable fields.
-        proposta = merge_client_choices(build_proposal(db, visura), body.proposta)
+        proposta = merge_client_choices(
+            build_proposal(db, visura, includi_terreni=_vede_terreni(current_user)), body.proposta)
         mancanti = sorted(p for p in permessi_necessari(proposta)
                           if current_user is not None and not current_user.has_permission(p))
         if mancanti:

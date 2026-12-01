@@ -437,7 +437,7 @@ def test_chiusura_errore_annulla_tutto(pg_session, monkeypatch):
 
     def guasto(*args, **kwargs):
         raise RuntimeError("guasto")
-    monkeypatch.setattr("immobili.services.visura_import_service.crea_relazione_bene", guasto)
+    monkeypatch.setattr("immobili.services.visura_import_comune.crea_relazione_bene", guasto)
     with pytest.raises(RuntimeError):
         _importa(pg_session, _nuova())
     assert ("ROSSI", "usufrutto", None) in _diritti(pg_session)

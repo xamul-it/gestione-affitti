@@ -2,9 +2,10 @@
 Schemas for the "import da visura catastale" proposal.
 
 The proposal is built server-side (preview), edited/deselected in the UI and
-sent back for apply; ids ("s0", "u0") are local to one proposal.
+sent back for apply; ids ("s0", "u0", "t0") are local to one proposal.
 """
 from datetime import date
+from decimal import Decimal
 from typing import Any, List, Literal, Optional
 
 from pydantic import BaseModel
@@ -85,6 +86,7 @@ class UnitaProposta(BaseModel):
     tipo: Optional[str] = None
     indirizzo: str
     citta: str
+    comune_codice: Optional[str] = None
     provincia: Optional[str] = None
     cap: Optional[str] = None
     piano: Optional[str] = None
@@ -102,6 +104,45 @@ class UnitaProposta(BaseModel):
     selezionato: bool = True
 
 
+class PorzioneProposta(BaseModel):
+    porzione: Optional[str] = None
+    qualita: str
+    classe: Optional[str] = None
+    superficie_mq: float
+    reddito_dominicale: Optional[Decimal] = None
+    reddito_agrario: Optional[Decimal] = None
+    deduzioni: Optional[str] = None
+
+
+class TerrenoProposta(BaseModel):
+    """A land parcel of the visura: created, or updated (partita, portions as a whole) with its rights.
+    Parcels with the same intestati share `gruppo`, so the review shows them once."""
+    key: str
+    azione: Azione
+    terreno_id: Optional[int] = None
+    comune: str
+    comune_codice: Optional[str] = None
+    provincia: Optional[str] = None
+    cap: Optional[str] = None
+    sezione: Optional[str] = None
+    foglio: str
+    particella: str
+    denominatore: Optional[str] = None
+    subalterno: Optional[str] = None
+    partita: Optional[str] = None
+    porzioni: List[PorzioneProposta]
+    superficie_mq: float
+    reddito_dominicale: Optional[Decimal] = None
+    reddito_agrario: Optional[Decimal] = None
+    gruppo: int = 0
+    modifiche: List[CampoModifica] = []
+    diritti: List[DirittoProposta] = []
+    chiusure: List[ChiusuraProposta] = []
+    data_visura_piu_recente: Optional[date] = None
+    avvisi: List[str] = []
+    selezionato: bool = True
+
+
 class VisuraProposta(BaseModel):
     upload_token: Optional[str] = None
     formato: FormatoVisura
@@ -109,6 +150,7 @@ class VisuraProposta(BaseModel):
     data_visura: date
     soggetti: List[SoggettoProposta]
     unita: List[UnitaProposta]
+    terreni: List[TerrenoProposta] = []
     avvisi: List[str] = []
 
 
@@ -122,6 +164,8 @@ class VisuraImportResult(BaseModel):
     soggetti_aggiornati: int
     unita_create: List[int]
     unita_aggiornate: List[int]
+    terreni_creati: List[int] = []
+    terreni_aggiornati: List[int] = []
     diritti_creati: int
     diritti_chiusi: int = 0
     documenti_allegati: int
