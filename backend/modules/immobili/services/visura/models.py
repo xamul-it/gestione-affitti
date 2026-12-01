@@ -69,3 +69,10 @@ class VisuraParsed:
     fabbricati: List[FabbricatoParsed]
     terreni_count: int
     warnings: List[str] = field(default_factory=list)
+    # Totals declared by the visura, checked by verifica_totali (None = not declared).
+    fabbricati_dichiarati: Optional[int] = None
+    terreni_dichiarati: Optional[int] = None
+    terreni_presenti: bool = False  # a block of terreni, even when its rows are not recognised
+    immobili_dichiarati: Optional[int] = None  # fabbricati + terreni
+    rendita_dichiarata: Optional[Decimal] = None
+    errori: List[str] = field(default_factory=list)  # incomplete reading: blocks the import

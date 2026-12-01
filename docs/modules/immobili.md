@@ -220,7 +220,19 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
 
 - Da "Carica da documento" (lista unità) o caricando un documento di tipo
   visura. Formati: visura per soggetto **sintetica** e **analitica**, visura
-  **per immobile**; PDF con testo (niente OCR).
+  **per immobile**; PDF con testo (niente OCR). L'analitica si legge in due
+  impaginazioni: a due colonne (con le causali di aggiornamento a destra) e
+  **compatta**, senza causali, con etichette e valori sulla stessa riga
+  (`impaginazione_compatta.py` la riscrive come quella a due colonne).
+- **Totali dichiarati** (`totali.py`): numero di fabbricati, rendita totale e
+  numero di intestati scritti nella visura si confrontano con quanto letto; se
+  non coincidono l'import si ferma con un errore che dice cosa manca (422
+  "Lettura incompleta…"), senza importare nulla. Un totale non scritto in
+  visura non si controlla. Nessun immobile letto è sempre un errore.
+- **Terreni**: contati e segnalati con un avviso, senza bloccare i fabbricati;
+  anche un loro numero diverso da quello dichiarato è solo un avviso. Una
+  visura di soli terreni dà un errore chiaro ("l'import dei terreni non è
+  ancora disponibile").
 - Proposta di modifiche da confermare: anagrafiche da aggiungere, unità da
   aggiungere o aggiornare (campo per campo), diritti da aggiungere.
 - Abbinamento: soggetto per codice fiscale (enti senza CF per ragione

@@ -11,11 +11,14 @@ margin (right-column-only lines start far to the right).
 
 Each unit is a block "Immobile di catasto fabbricati - n.N"; intestati come
 in "Intestazione attuale degli immobili dal n. A al n. B" (or
-"dell'immobile n. N") and apply to that range of units.
+"dell'immobile n. N") and apply to that range of units. The compact layout
+(no right column) is first rewritten as these lines, see
+impaginazione_compatta.py.
 """
 import re
 from typing import Dict, List, Optional
 
+from .impaginazione_compatta import is_compatta, righe_canoniche
 from .models import FabbricatoParsed, FormatoVisura, IntestatoParsed, VisuraFormatError, VisuraParsed
 from .text import (
     build_intestato,
@@ -25,10 +28,12 @@ from .text import (
     split_indirizzo,
     split_lines,
 )
+from .totali import totali_analitica
 
 _LEFT_MARGIN = 20
 
-_UNIT_HDR = re.compile(r"^Immobile di catasto (fabbricati|terreni)\b")
+# "- n.1" is on the same line when the column is wide enough, else on the next one.
+_UNIT_HDR = re.compile(r"^Immobile di catasto (fabbricati|terreni)\b(?:\s*-\s*n\.\s*(\d+))?")
 _UNIT_N = re.compile(r"^n\.\s*(\d+)$")
 _COMUNE = re.compile(r"^Comune di (.+?) \((\w{4})\)(?: \((\w{2})\))?")
 # Long comune names push "(C310) (GR)" to the next line.
@@ -49,10 +54,11 @@ _TOT = re.compile(r"^Totale: (\d+(?:,\d+)?) m")
 _ESCL = re.compile(r"^Totale escluse aree scoperte\s*\w?\)?: (\d+(?:,\d+)?) m")
 _INTEST_RANGE = re.compile(r"^Intestazione attuale degli immobili dal n\. (\d+) al n\. (\d+)")
 _INTEST_ONE = re.compile(r"^Intestazione attuale dell'immobile n\. (\d+)")
+_INTEST_TOTALE = re.compile(r"totale (?:righe )?intestati: (\d+)")
 _INTEST_SINGLE = re.compile(r"^Intestazione attuale dell.immobile - totale intestati")
 _ENTRY = re.compile(r"^(\d+)\.\s+(\S.*)$")
 _CF = re.compile(r"^\(CF ([A-Z0-9]{11,16})\)")
-_NATO = re.compile(r"^nat[oa] a (.+?) il (\d{2}/\d{2}/\d{4})")
+_NATO = re.compile(r"^nat[oa] (?:a|in) (.+?) il (\d{2}/\d{2}/\d{4})")
 _DIRITTO = re.compile(r"^Diritto di:\s*(.*)$")
 _END_INTEST = re.compile(r"^(Totale Parziale|Totale generale|Immobile di catasto|Catasto Fabbricati|Visura telematica)")
 
@@ -91,10 +97,10 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
         raise VisuraFormatError("Visura analitica non riconosciuta: numero o data mancanti")
     cf_m = re.search(r"\(CF:\s*([A-Z0-9]{11,16})\)", text)
 
-    lines = [_left(l) for l in split_lines(text)]
+    lines = righe_canoniche(text) if is_compatta(text) else [_left(l) for l in split_lines(text)]
 
     units: Dict[int, dict] = {}
-    intestati_ranges: List[tuple] = []  # (from, to, [IntestatoParsed])
+    intestati_ranges: List[tuple] = []  # (from, to, [IntestatoParsed], declared rows or None)
     terreni_count = 0
     warnings: List[str] = []
 
@@ -122,18 +128,21 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
                 continue
             expect_unit_n = hdr.group(1)
             mode = None
-            continue
+            current = None
         if expect_unit_n:
             n_m = _UNIT_N.match(line)
-            if n_m:
+            n = hdr.group(2) if hdr else n_m and n_m.group(1)
+            if n:
                 if expect_unit_n == "terreni":
                     terreni_count += 1
                     current = None
                 else:
-                    current = {"n": int(n_m.group(1))}
+                    current = {"n": int(n)}
                     units[current["n"]] = current
                 mode = "unit"
                 expect_unit_n = None
+                continue
+            if hdr:
                 continue
 
         r = _INTEST_RANGE.match(line)
@@ -147,7 +156,8 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
             else:
                 start = end = 1
             intest_list = []
-            intestati_ranges.append((start, end, intest_list))
+            totale = _INTEST_TOTALE.search(line)
+            intestati_ranges.append((start, end, intest_list, int(totale.group(1)) if totale else None))
             mode = "intest"
             entry = None
             in_diritto = False
@@ -263,7 +273,7 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
             warnings.append(f"Immobile n.{n} non interpretabile: dati identificativi o classamento mancanti")
             continue
         intestati: List[IntestatoParsed] = []
-        for start, end, lst in intestati_ranges:
+        for start, end, lst, _ in intestati_ranges:
             if start <= n <= end:
                 intestati = list(lst)
         if not intestati:
@@ -290,6 +300,13 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
             intestati=intestati,
         ))
 
+    errori = [
+        f"per gli immobili dal n.{start} al n.{end} la visura dichiara {dichiarati} intestati, letti {len(lst)}"
+        for start, end, lst, dichiarati in intestati_ranges
+        if dichiarati is not None and dichiarati != len(lst) and any(start <= n <= end for n in units)
+    ]
+    n_fabbricati, n_terreni, rendita = totali_analitica(text)
+
     return VisuraParsed(
         formato=FormatoVisura.ANALITICA,
         numero=numero_m.group(1),
@@ -298,4 +315,8 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
         fabbricati=fabbricati,
         terreni_count=terreni_count,
         warnings=warnings,
+        fabbricati_dichiarati=n_fabbricati,
+        terreni_dichiarati=n_terreni,
+        rendita_dichiarata=rendita,
+        errori=errori,
     )

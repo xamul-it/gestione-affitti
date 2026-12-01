@@ -652,3 +652,37 @@ def test_reimport_quota_cambiata(pg_session, sintetica):
     assert any("Quota diversa" in a and "1/2" in a for a in u.avvisi)
     assert len(_diritti(pg_session, unit.id)) == 1
     assert _diritti(pg_session, unit.id)[0]["quota_denominatore"] == 2
+
+
+# --- Compact analitica (one line per datum) and declared totals --------------
+
+from immobili.services.visura.parser import parse_testo
+
+COMPATTA = (FIXTURES / "compatta.txt").read_text()
+
+
+def test_compatta_importa_i_fabbricati_e_segnala_i_terreni(pg_session, storage):
+    seed_tipi_documento(pg_session)
+    proposta = build_proposal(pg_session, parse_testo(COMPATTA))
+    assert "2 terreni trovati nella visura: non importati" in proposta.avvisi
+    assert [s.nominativo for s in proposta.soggetti] == ["VERDI Carlo", "VERDI Anna"]
+    d10 = _unita(proposta, "12", "345", None)
+    assert d10.categoria_catastale_id is not None
+    d10.tipo = "Fabbricato rurale"
+    result = apply_proposal(pg_session, proposta, b"%PDF-1.4 prova", "visura.pdf", TENANT)
+    assert len(result.unita_create) == 2
+    unita = pg_session.get(UnitaImmobiliare, result.unita_create[0])
+    assert (unita.foglio, unita.particella, unita.subalterno, unita.rendita_catastale) == ("12", "345", None, 1500.0)
+    diritti = relazioni_del_bene(pg_session, None, unita.id, solo_correnti=True)["diritti_reali"]
+    assert {(d["tipo"], d["quota_numeratore"], d["quota_denominatore"]) for d in diritti} == {
+        ("usufrutto", 1, 1), ("nuda_proprieta", 1, 1),
+    }
+
+
+def test_preview_lettura_incompleta_422(pg_session, storage, monkeypatch):
+    testo = COMPATTA.replace("di catasto fabbricati 2", "di catasto fabbricati 3")
+    monkeypatch.setattr("immobili.services.visura.parser.pdf_to_text", lambda _: testo)
+    with pytest.raises(HTTPException) as exc:
+        _preview(pg_session, "analitica.pdf")
+    assert exc.value.status_code == 422
+    assert "dichiara 3 fabbricati, letti 2" in exc.value.detail

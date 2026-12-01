@@ -4,6 +4,7 @@ from .parser_analitica import parse_analitica
 from .parser_immobile import parse_immobile
 from .parser_sintetica import parse_sintetica
 from .text import UNSUPPORTED_MSG, pdf_to_text
+from .totali import verifica_totali
 
 # Checked in order: more specific titles first.
 _LAYOUTS = (
@@ -15,8 +16,11 @@ _LAYOUTS = (
 
 
 def parse_visura(pdf_bytes: bytes) -> VisuraParsed:
-    text = pdf_to_text(pdf_bytes)
+    return parse_testo(pdf_to_text(pdf_bytes))
+
+
+def parse_testo(text: str) -> VisuraParsed:
     for title, parse in _LAYOUTS:
         if title in text:
-            return parse(text)
+            return verifica_totali(parse(text))
     raise VisuraFormatError(UNSUPPORTED_MSG)

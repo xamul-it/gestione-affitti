@@ -25,6 +25,12 @@ _CF_PG = re.compile(r"^\d{11}$")
 _QUOTA = re.compile(r"(\d+)\s*/\s*(\d+)")
 
 
+TESTATA_PAGINA = re.compile(
+    r"^(Direzione Provinciale|Ufficio (Provinciale|Territoriale)|Servizi Catastali|Data: \d|Ora: \d|"
+    r"Numero Pratica:|Pag: \d|Visura attuale per |Situazione degli atti informatizzati)"
+)
+
+
 def pdf_to_text(pdf_bytes: bytes) -> str:
     if not pdf_bytes.startswith(b"%PDF"):
         raise VisuraFormatError("Il file caricato non è un PDF valido")

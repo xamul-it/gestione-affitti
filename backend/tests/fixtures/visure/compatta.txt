@@ -1,0 +1,104 @@
+                                                                              Data: 02/03/2025
+Direzione Provinciale di Modena                                               Ora: 10:00:00
+Ufficio Provinciale - Territorio                                              Numero Pratica: T100/2025
+Servizi Catastali                                                             Pag: 1 - Segue
+
+
+                                   Visura attuale per soggetto
+                        Situazione degli atti informatizzati al 02/03/2025
+
+Dati della richiesta
+Terreni e Fabbricati siti in tutta la provincia di MODENA
+
+
+           Soggetto richiesto:
+           VERDI Anna nata a PARMA (PR) il 04/05/1980 (CF: VRDNNA80E44G337X)
+           Totali immobili: di catasto fabbricati 2, di catasto terreni 2
+
+
+           Immobile di catasto fabbricati - n.1
+
+
+  Dati identificativi: Comune di CARPI (B819) (MO)
+  Foglio 12 Particella 345
+  Indirizzo: VIA DEI CAMPI n. 7 Piano T-1
+  Dati di classamento: Rendita: Euro 1.500,00, Categoria D/10a)
+  RICHIESTA RURALITA' CON DOMANDA DI PROT.1 DEL 01/10/2012 Classamento e rendita validati
+  Particelle corrispondenti al catasto terreni: Comune di CARPI (B819) (MO) Foglio 12 Particella 999
+
+
+
+           Immobile di catasto fabbricati - n.2
+
+
+  Dati identificativi: Comune di CARPI (B819) (MO)
+  Foglio 12 Particella 345 Subalterno 4
+  Indirizzo: VIA DEI CAMPI n. 9 Piano 1
+  Dati di classamento: Rendita: Euro 200,50, Zona censuaria 2, Categoria A/3b), Classe 1, Consistenza 4,5 vani
+  Dati di superficie: Totale: 90 m2 Totale escluse aree scoperte c): 85 m2
+
+  Intestazione attuale degli immobili dal n. 1 al n. 2 - totale righe intestati: 2
+
+  1. VERDI Carlo (CF VRDCRL50A01G337X) Nato a PARMA (PR) il 01/01/1950 Diritto di: Usufrutto
+                                                                              Data: 02/03/2025
+Direzione Provinciale di Modena                                               Ora: 10:00:00
+Ufficio Provinciale - Territorio                                              Numero Pratica: T100/2025
+Servizi Catastali                                                             Pag: 2 - Segue
+
+
+  per 1/1
+  2. VERDI Anna (CF VRDNNA80E44G337X) Nata a PARMA (PR) il 04/05/1980
+  Diritto di: Nuda proprieta' per 1/1 in regime di separazione dei beni
+
+
+
+
+  Totale Parziale
+
+  Catasto Fabbricati
+
+  Immobili siti nel comune di CARPI (B819)
+  Numero immobili: 2 Rendita: euro 1.700,50
+
+
+             Immobile di catasto terreni - n.3
+
+
+  Dati identificativi: Comune di CARPI (B819) (MO)
+  Foglio 12 Particella 20
+  Dati di classamento: Redditi: dominicale Euro 4,00 Lire 7.745; agrario Euro 2,00 Lire 3.873
+  Superficie: 700 m2
+  Particella con qualità: PRATO     di classe 2
+  Partita: 1
+
+
+             Immobile di catasto terreni - n.4
+
+
+  Dati identificativi: Comune di CARPI (B819) (MO)
+  Foglio 12 Particella 21
+  Dati di classamento: Redditi: dominicale Euro 3,00; agrario Euro 1,00
+  Superficie: 600 m2
+  Particella con qualità: SEMINATIVO di classe 3
+
+  Intestazione attuale degli immobili dal n. 3 al n. 4 - totale righe intestati: 2
+
+  1. SOCIETA' AGRICOLA ESEMPIO S.S. (CF 01234567890) sede in CARPI (MO) Diritto di: Usufrutto
+  per 1/1
+  2. VERDI Anna (CF VRDNNA80E44G337X) Nata a PARMA (PR) il 04/05/1980
+  Diritto di: Nuda proprieta' per 1/1
+
+
+
+
+  Totale generale
+
+  Catasto Fabbricati
+  Totale immobili: 2 Rendita: euro 1.700,50
+
+  Catasto Terreni
+  Totale immobili: 2 Reddito dominicale: euro 7,00 Reddito agrario: euro 3,00 Superficie: 1.300 m2
+
+  Legenda
+
+  a) D/10: Fabbricati per funzioni produttive connesse alle attivita` agricole

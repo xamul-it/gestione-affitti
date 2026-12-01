@@ -22,6 +22,7 @@ from .text import (
     split_indirizzo,
     split_lines,
 )
+from .totali import totali_tabellare
 
 _BLOCK = re.compile(
     r"^\s*(\d+)\.\s+Immobili siti nel Comune di (.+?) \(Codice (\w+)\)\s+Catasto dei (Fabbricati|Terreni)"
@@ -128,6 +129,7 @@ def parse_sintetica(text: str) -> VisuraParsed:
     data_m = re.search(r"Data:\s*(\d{2}/\d{2}/\d{4})", text)
     if not numero_m or not data_m:
         raise VisuraFormatError("Visura sintetica non riconosciuta: numero o data mancanti")
+    immobili, rendita = totali_tabellare(text)
     cf_m = re.search(r"\(CF:\s*([A-Z0-9]{11,16})\)", text)
 
     blocks: Dict[str, dict] = {}
@@ -252,4 +254,7 @@ def parse_sintetica(text: str) -> VisuraParsed:
         fabbricati=fabbricati,
         terreni_count=terreni_count,
         warnings=warnings,
+        terreni_presenti=any(b.get("terreni") for b in blocks.values()),
+        immobili_dichiarati=immobili,
+        rendita_dichiarata=rendita,
     )

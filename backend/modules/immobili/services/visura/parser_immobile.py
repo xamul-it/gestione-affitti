@@ -36,6 +36,7 @@ from .parser_sintetica import (
     _word_pos,
 )
 from .text import normalize_categoria, parse_it_date, parse_it_decimal, split_lines
+from .totali import totali_tabellare
 
 _COMUNE = re.compile(r"Comune di (.+?)\s*\(\s*Codice:\s*(\w+)\s*\)")
 _HEADER = re.compile(r"^\s+Sezione\s+Foglio\s+Particella\b")
@@ -43,6 +44,7 @@ _INDIRIZZO = re.compile(r"^\s*Indirizzo\s{2,}(?P<ind>\S.*?)\s*$")
 _PIANO = re.compile(r"\s+piano:\s*(?P<piano>[^;]+?)\s*(?=;|\s+interno:|$)", re.IGNORECASE)
 _INTERNO = re.compile(r"\s+interno:\s*(?P<interno>[^;]+?)\s*(?=;|$)", re.IGNORECASE)
 _INTESTATO = re.compile(r"^\s*INTESTAT[OI]\b")
+_CATASTO_TERRENI = re.compile(r"^\s*Catasto Terreni\s+Foglio:", re.M)
 _END_INTEST = re.compile(r"^\s*(DATI DERIVANTI DA|Mappali|Unità immobiliari n\.|Visura telematica)")
 
 
@@ -76,6 +78,8 @@ def _split_indirizzo(raw: str):
 
 def parse_immobile(text: str) -> VisuraParsed:
     lines = split_lines(text)
+    if _CATASTO_TERRENI.search(text):
+        raise VisuraFormatError("Visura di catasto terreni: l'import dei terreni non è ancora disponibile")
 
     numero_m = re.search(r"Visura n\.:\s*(\S+)", text)
     data_m = re.search(r"Data:\s*(\d{2}/\d{2}/\d{4})", text)
@@ -185,4 +189,5 @@ def parse_immobile(text: str) -> VisuraParsed:
         fabbricati=fabbricati,
         terreni_count=0,
         warnings=warnings,
+        immobili_dichiarati=totali_tabellare(text)[0],
     )

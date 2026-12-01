@@ -1,0 +1,83 @@
+"""
+Check of what was read against the totals the visura declares.
+
+An incomplete reading of fabbricati is an error: importing it would silently
+lose units or rights. Terreni are not imported yet, so a wrong count of them
+is only a warning.
+"""
+import re
+from decimal import Decimal
+from typing import Optional, Tuple
+
+from .models import VisuraFormatError, VisuraParsed
+from .text import TESTATA_PAGINA, parse_it_decimal, split_lines
+
+_TOTALI_TESTATA = re.compile(r"Totali immobili:((?:,? ?di catasto (?:fabbricati|terreni) \d+)+)")
+_TOTALE_FABBRICATI = re.compile(
+    r"Totale generale Catasto Fabbricati Totale immobili: (\d+)(?: Rendita: euro ([\d.]+,\d{2}))?"
+)
+_RENDITA_SINTETICA = re.compile(r"^\s*Totale Generale:.*?Rendita: Euro ([\d.]+,\d{2})", re.M)
+_UNITA = re.compile(r"Unità immobiliari n\.\s*(\d+)")
+
+
+def totali_analitica(text: str) -> Tuple[Optional[int], Optional[int], Optional[Decimal]]:
+    """(fabbricati, terreni, total rendita) declared; None when not declared."""
+    righe = (re.sub(r"\s+", " ", riga).strip() for riga in split_lines(text))
+    piano = " ".join(r for r in righe if r and not TESTATA_PAGINA.match(r))
+    fabbricati = terreni = rendita = None
+    m = _TOTALI_TESTATA.search(piano)
+    if m:
+        # A catasto left out of the list has no immobili.
+        conteggi = dict(re.findall(r"di catasto (\w+) (\d+)", m.group(1)))
+        fabbricati, terreni = int(conteggi.get("fabbricati", 0)), int(conteggi.get("terreni", 0))
+    m = _TOTALE_FABBRICATI.search(piano)
+    if m:
+        if fabbricati is None:
+            fabbricati = int(m.group(1))
+        rendita = parse_it_decimal(m.group(2)) if m.group(2) else None
+    return fabbricati, terreni, rendita
+
+
+def totali_tabellare(text: str) -> Tuple[Optional[int], Optional[Decimal]]:
+    """(fabbricati + terreni, total rendita) declared; None when not declared."""
+    unita, rendita = _UNITA.search(text), _RENDITA_SINTETICA.search(text)
+    return int(unita.group(1)) if unita else None, parse_it_decimal(rendita.group(1)) if rendita else None
+
+
+def _euro(value: Decimal) -> str:
+    return f"{value:,.2f}".translate(str.maketrans(",.", ".,"))
+
+
+def verifica_totali(v: VisuraParsed) -> VisuraParsed:
+    letti = len(v.fabbricati)
+    errori = []
+    avvisi = []
+    if v.fabbricati_dichiarati is not None and v.fabbricati_dichiarati != letti:
+        errori.append(f"la visura dichiara {v.fabbricati_dichiarati} fabbricati, letti {letti}")
+    if v.immobili_dichiarati is not None and v.immobili_dichiarati != letti + v.terreni_count:
+        if v.terreni_presenti or v.terreni_count:
+            avvisi.append(f"La visura dichiara {v.immobili_dichiarati} immobili in tutto, "
+                          f"riconosciuti {letti} fabbricati e {v.terreni_count} terreni")
+        else:
+            errori.append(f"la visura dichiara {v.immobili_dichiarati} immobili, letti {letti}")
+    rendita = sum((f.rendita for f in v.fabbricati if f.rendita is not None), Decimal(0))
+    if not errori and v.rendita_dichiarata is not None and v.rendita_dichiarata != rendita:
+        errori.append(f"la visura dichiara una rendita totale di {_euro(v.rendita_dichiarata)} euro, "
+                      f"letta {_euro(rendita)}")
+    errori.extend(v.errori)
+    if v.terreni_dichiarati is not None and v.terreni_dichiarati != v.terreni_count:
+        avvisi.append(f"La visura dichiara {v.terreni_dichiarati} terreni, riconosciuti {v.terreni_count}")
+
+    if errori:
+        raise VisuraFormatError(
+            "Lettura incompleta, niente è stato importato: " + "; ".join([*errori, *v.warnings])
+        )
+    if not v.fabbricati:
+        terreni = v.terreni_count or v.terreni_dichiarati
+        if terreni:
+            raise VisuraFormatError(
+                f"La visura contiene solo terreni ({terreni}): l'import dei terreni non è ancora disponibile"
+            )
+        raise VisuraFormatError("; ".join(["Nessun immobile trovato nella visura", *v.warnings]))
+    v.warnings.extend(avvisi)
+    return v
