@@ -171,3 +171,123 @@ describe('ImportVisuraModal with initial files', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
+
+// Invented people: rights closed or superseded by the age of the visura (plan 2026-12-01, 4c-1).
+const unitaEsistente = (extra) => ({
+  key: 'u0', azione: 'aggiorna', unita_id: 5, foglio: '7', particella: '77', subalterno: '3',
+  tipo: 'Appartamento', indirizzo: 'VIA PROVA n. 1', citta: 'Roma', provincia: 'RM', piano: '1',
+  categoria: 'A/2', rendita_catastale: 500, note_catastali: '', modifiche: [], diritti: [], chiusure: [],
+  data_visura_piu_recente: null, avvisi: [], selezionato: true, ...extra,
+});
+
+const propostaDiritti = (unita, soggetti = []) => ({
+  upload_token: 'b'.repeat(32), formato: 'ANALITICA', numero_visura: 'T000002/2025',
+  data_visura: '2025-03-01', avvisi: [], soggetti, unita: [unita],
+});
+
+const chiusura = (extra) => ({
+  relazione_id: 1, soggetto_id: 10, nominativo: 'ROSSI Mario', tipo: 'usufrutto', tipo_nome: 'Usufrutto',
+  quota_numeratore: 1, quota_denominatore: 1, data_inizio: null, motivo: 'assente', soggetto_key: null,
+  tipo_diritto: null, data_fine: '2024-01-15', origine_data: 'Atto del 15/01/2024 Pubblico ufficiale PROVA',
+  selezionato: true, ...extra,
+});
+
+const nuovoDiritto = {
+  soggetto_key: 's1', nominativo: 'BIANCHI Anna', tipo_diritto: 'PROPRIETARIO', quota_numeratore: 1,
+  quota_denominatore: 1, note: "Proprieta' per 1/1", azione: 'crea', superato: false, data_fine: null, selezionato: true,
+};
+
+const esito = (extra) => ({
+  data: {
+    soggetti_creati: 0, soggetti_aggiornati: 0, unita_create: [], unita_aggiornate: [5], diritti_creati: 0,
+    diritti_chiusi: 0, documenti_allegati: 1, ...extra,
+  },
+});
+
+describe('ImportVisuraModal: rights to close', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('lists the rights to close with the date from the deed', async () => {
+    visuraImportAPI.preview.mockResolvedValue({ data: propostaDiritti(unitaEsistente({ chiusure: [chiusura()] })) });
+    render(<ImportVisuraModal onClose={() => {}} onImported={() => {}} />);
+    await uploadAndAnalyze();
+    expect(await screen.findByText('Diritti da chiudere')).toBeInTheDocument();
+    expect(screen.getByLabelText('Chiudi ROSSI Mario: Usufrutto 1/1')).toBeChecked();
+    expect(screen.getByLabelText('Data di fine ROSSI Mario: Usufrutto 1/1')).toHaveValue('2024-01-15');
+    expect(screen.getByText(/Atto del 15\/01\/2024/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^importa$/i })).toBeEnabled();
+  });
+
+  it('needs an end date before importing a selected closure', async () => {
+    visuraImportAPI.preview.mockResolvedValue({
+      data: propostaDiritti(unitaEsistente({ chiusure: [chiusura({ data_fine: null, origine_data: null, selezionato: false })] })),
+    });
+    visuraImportAPI.apply.mockResolvedValue(esito({ diritti_chiusi: 1 }));
+    render(<ImportVisuraModal onClose={() => {}} onImported={() => {}} />);
+    await uploadAndAnalyze();
+    fireEvent.click(await screen.findByLabelText('Chiudi ROSSI Mario: Usufrutto 1/1'));
+    const importa = screen.getByRole('button', { name: /^importa$/i });
+    expect(importa).toBeDisabled();
+    expect(screen.getByText('Indica la data di fine dei diritti da chiudere')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Data di fine ROSSI Mario: Usufrutto 1/1'), { target: { value: '2024-02-01' } });
+    expect(importa).toBeEnabled();
+    fireEvent.click(importa);
+    await waitFor(() => expect(visuraImportAPI.apply).toHaveBeenCalled());
+    const [, sent] = visuraImportAPI.apply.mock.calls[0];
+    expect(sent.unita[0].chiusure[0]).toMatchObject({ selezionato: true, data_fine: '2024-02-01' });
+    expect(await screen.findByText('Diritti chiusi: 1')).toBeInTheDocument();
+  });
+
+  it('a closure tied to a new right follows it', async () => {
+    const legata = chiusura({
+      nominativo: 'BIANCHI Anna', tipo: 'nuda_proprieta', tipo_nome: 'Nuda proprietà',
+      soggetto_key: 's1', tipo_diritto: 'PROPRIETARIO',
+    });
+    visuraImportAPI.preview.mockResolvedValue({
+      data: propostaDiritti(unitaEsistente({ diritti: [nuovoDiritto], chiusure: [legata] })),
+    });
+    render(<ImportVisuraModal onClose={() => {}} onImported={() => {}} />);
+    await uploadAndAnalyze();
+    const casella = await screen.findByLabelText('Chiudi BIANCHI Anna: Nuda proprietà 1/1');
+    expect(casella).toBeDisabled();
+    expect(screen.getByText(/insieme al nuovo diritto/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: /BIANCHI Anna: Proprietà 1\/1$/ }));
+    expect(casella).not.toBeChecked();
+  });
+
+  it('a superseded right is deselected, needs an end date and brings its soggetto', async () => {
+    const superato = {
+      ...nuovoDiritto, soggetto_key: 's2', nominativo: 'ROSSI Mario', tipo_diritto: 'USUFRUTTUARIO',
+      superato: true, selezionato: false,
+    };
+    const rossi = {
+      key: 's2', azione: 'crea', soggetto_id: null, persona_giuridica: false, nominativo: 'ROSSI Mario',
+      cognome: 'ROSSI', nome: 'Mario', codice_fiscale: 'RSSMRA50A01H501U', campi_da_completare: [], selezionato: false,
+    };
+    visuraImportAPI.preview.mockResolvedValue({
+      data: propostaDiritti(unitaEsistente({ diritti: [superato], data_visura_piu_recente: '2025-12-16' }), [rossi]),
+    });
+    visuraImportAPI.apply.mockResolvedValue(esito({ diritti_creati: 1 }));
+    render(<ImportVisuraModal onClose={() => {}} onImported={() => {}} />);
+    await uploadAndAnalyze();
+    expect(await screen.findByText(/superato dalla visura del 16\/12\/2025/)).toBeInTheDocument();
+    const casella = screen.getByRole('checkbox', { name: /ROSSI Mario: Usufrutto 1\/1/ });
+    expect(casella).not.toBeChecked();
+    fireEvent.click(casella);
+    expect(screen.getByLabelText('Seleziona ROSSI Mario')).toBeChecked();
+    const importa = screen.getByRole('button', { name: /^importa$/i });
+    expect(importa).toBeDisabled();
+    const data = screen.getByLabelText('Data di fine ROSSI Mario: Usufrutto 1/1');
+    expect(data).toHaveAttribute('min', '2025-03-01');
+    expect(data).toHaveAttribute('max', '2025-12-16');
+    fireEvent.change(data, { target: { value: '2025-06-30' } });
+    fireEvent.click(importa);
+    await waitFor(() => expect(visuraImportAPI.apply).toHaveBeenCalled());
+    const [, sent] = visuraImportAPI.apply.mock.calls[0];
+    expect(sent.unita[0].diritti[0]).toMatchObject({ selezionato: true, data_fine: '2025-06-30' });
+    expect(sent.soggetti[0].selezionato).toBe(true);
+  });
+});

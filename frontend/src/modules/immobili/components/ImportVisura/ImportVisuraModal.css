@@ -335,7 +335,37 @@
   color: var(--color-danger-dark);
 }
 
+.visura-import .visura-chiusure {
+  margin: var(--space-2) 0 0 var(--space-5);
+}
+
+.visura-import .visura-chiusure__titolo {
+  margin: 0;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.visura-import .visura-chiusure .visura-diritti {
+  margin-left: 0;
+}
+
+.visura-import .visura-chiusure__origine {
+  margin: 0 0 0 var(--space-5);
+}
+
+/* Date fields under a right: aligned with the text after the checkbox, wide enough for dd/mm/yyyy. */
+.visura-import .visura-data-fine {
+  flex: none;
+  width: 11rem;
+  margin: var(--space-1) 0 var(--space-1) var(--space-5);
+}
+
 @media (max-width: 640px) {
+  .visura-import .visura-data-fine {
+    width: auto;
+    margin-left: 0;
+  }
+
   .visura-import .visura-unit-fields {
     flex-direction: column;
     margin-left: 0;
