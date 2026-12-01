@@ -13,10 +13,10 @@ ValueError = invalid input, LookupError = not found.
 """
 from typing import Optional
 
-from sqlalchemy import text
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
-from ..models import Bene, Raggruppamento
+from ..models import Bene, CategoriaCatastale, Raggruppamento, UnitaImmobiliare
 
 ENTITY_TYPE = "RAGGRUPPAMENTO"
 
@@ -118,6 +118,22 @@ def discendenti_ids(db: Session, raggruppamento_id: int) -> set[int]:
         )
         SELECT id FROM giu
     """), {"id": raggruppamento_id}).scalars().all())
+
+
+def avvisi_fondo(db: Session, ramo: Raggruppamento, tipi_visibili) -> list[str]:
+    """Units anywhere below a FONDO that the cadastre does not show as rural: neither in D/10, which is
+    rural by itself, nor annotated (DM 26/7/2012 art. 1 c. 2). Only for who may see the units."""
+    if ramo.tipo != "FONDO" or "UNITA" not in tipi_visibili:
+        return []
+    codici = (
+        db.query(UnitaImmobiliare.codice)
+        .outerjoin(CategoriaCatastale, CategoriaCatastale.id == UnitaImmobiliare.categoria_catastale_id)
+        .filter(UnitaImmobiliare.raggruppamento_id.in_(discendenti_ids(db, ramo.id)),
+                UnitaImmobiliare.ruralita.is_(None),
+                func.coalesce(CategoriaCatastale.codice, "") != "D/10")
+        .order_by(UnitaImmobiliare.codice)
+    )
+    return [f"{c}: non risulta fabbricato rurale (né categoria D/10 né annotazione di ruralità)" for (c,) in codici]
 
 
 def sposta_raggruppamento(db: Session, ramo: Raggruppamento, padre_id: Optional[int]) -> Raggruppamento:

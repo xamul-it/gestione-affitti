@@ -137,6 +137,8 @@ def seed_beni_demo(db: Session, soggetto_ids: list, unita_ids: list) -> dict:
     relazioni = collegamenti = spese = 0
     box = _unita_demo(db, "BOX-001", "Box", "C/6", "Via Roma 1", "Milano")
     fabbricato = _unita_demo(db, "FAB-001", "Fabbricato rurale", "A/3", "Località Campi", "Milano")
+    db.execute(text("UPDATE immo_unita_immobiliari SET ruralita = 'ABITATIVA' WHERE id = :id AND ruralita IS NULL"),
+               {"id": fabbricato})
     relazioni += _relazione(db, box, soggetto_ids[0], "proprieta", "1/1")
     relazioni += _relazione(db, fabbricato, soggetto_ids[2], "proprieta", "1/1")
     collegamenti += _collega(db, unita_ids[0], box, "PERTINENZA")

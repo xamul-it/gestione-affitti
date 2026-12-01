@@ -4,6 +4,9 @@ from datetime import date, datetime
 
 from .categoria_catastale import CategoriaCatastale
 
+# Rurality annotation in the cadastre (DM 26/7/2012 art. 1 c. 2).
+RURALITA = ("ABITATIVA", "STRUMENTALE")
+
 
 class UnitaImmobiliareBase(BaseModel):
     codice: Optional[str] = None  # Optional for import with auto-generation
@@ -17,6 +20,7 @@ class UnitaImmobiliareBase(BaseModel):
     locali: Optional[int] = None
     piano: Optional[str] = None
     rendita_catastale: Optional[float] = None
+    ruralita: Optional[str] = None  # one of RURALITA
     foglio: Optional[str] = None
     particella: Optional[str] = None
     subalterno: Optional[str] = None
@@ -55,6 +59,16 @@ class UnitaImmobiliareCreate(UnitaImmobiliareBase):
             raise ValueError('Il numero di locali deve essere un valore non negativo')
         return v
 
+    @field_validator('ruralita')
+    @classmethod
+    def validate_ruralita(cls, v):
+        """Empty means no annotation."""
+        if v in (None, ''):
+            return None
+        if v not in RURALITA:
+            raise ValueError('Ruralità non valida')
+        return v
+
 
 class UnitaImmobiliareUpdate(BaseModel):
     """Schema for updating records with validation."""
@@ -69,6 +83,7 @@ class UnitaImmobiliareUpdate(BaseModel):
     locali: Optional[int] = None
     piano: Optional[str] = None
     rendita_catastale: Optional[float] = None
+    ruralita: Optional[str] = None  # one of RURALITA
     foglio: Optional[str] = None
     particella: Optional[str] = None
     subalterno: Optional[str] = None
@@ -101,6 +116,16 @@ class UnitaImmobiliareUpdate(BaseModel):
         """Validate that locali is non-negative."""
         if v is not None and v < 0:
             raise ValueError('Il numero di locali deve essere un valore non negativo')
+        return v
+
+    @field_validator('ruralita')
+    @classmethod
+    def validate_ruralita(cls, v):
+        """Empty means no annotation."""
+        if v in (None, ''):
+            return None
+        if v not in RURALITA:
+            raise ValueError('Ruralità non valida')
         return v
 
 

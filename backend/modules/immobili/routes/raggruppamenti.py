@@ -23,7 +23,7 @@ from ..schemas.raggruppamenti import (
 )
 from ..schemas.relazioni_bene import RelazioneBeneCreata, RelazioneBeneCreate, RelazioniBeneResponse
 from ..services.raggruppamenti import (
-    RamoNonCancellabile, aggiorna_raggruppamento, antenati, cancella_raggruppamento, crea_raggruppamento,
+    RamoNonCancellabile, aggiorna_raggruppamento, antenati, avvisi_fondo, cancella_raggruppamento, crea_raggruppamento,
     ha_storia, sposta_raggruppamento,
 )
 from ..services.relazioni_bene import (
@@ -133,6 +133,7 @@ def _dettaglio(db: Session, ramo: Raggruppamento, utente) -> RaggruppamentoDetta
         note=ramo.note, padre_id=ramo.padre_id, percorso=percorso,
         figli=[RamoBase(id=f.id, tipo=f.tipo, nome=f.nome, attivo=f.attivo) for f in figli],
         beni=[BeneNelRamo.model_validate(b) for b in _beni_visibili(db, utente, [ramo.id]).get(ramo.id, [])],
+        avvisi=avvisi_fondo(db, ramo, _tipi_visibili(utente)),
         cancellabile=not ha_storia(db, ramo.id),
     )
 

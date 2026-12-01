@@ -33,6 +33,8 @@ def test_dati_di_esempio_dei_beni(db_session):
         "JOIN immo_beni p ON p.id = k.bene_id JOIN immo_beni c ON c.id = k.bene_collegato_id"))}
     assert ("UNITA-001", "BOX-001", "PERTINENZA") in collegamenti
     assert ("TER-002", "FAB-001", "FABBRICATO_SU_PARTICELLA") in collegamenti
+    assert db.execute(text("SELECT ruralita FROM immo_unita_immobiliari WHERE id = :b"),
+                      {"b": _id(db, "FAB-001")}).scalar() == "ABITATIVA"
 
     ruoli = ruoli_alla_data(db, _id(db, "TER-001"), date(2026, 6, 1))
     assert [s.ruolo for s in ruoli.titolari_godimento] == ["usufrutto"]

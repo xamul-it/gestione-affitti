@@ -140,7 +140,10 @@ immo_raggruppamenti (id, tipo, nome, padre_id → immo_raggruppamenti nullable,
   D usa l'albero attuale, quindi spostare un bene o un ramo cambia anche
   le relazioni ereditate nei periodi passati. La struttura cambia di rado.
 - **Controlli per tipo** (avvisi, non blocchi): `FONDO`, avviso se
-  contiene unità che non sono fabbricati rurali.
+  contiene (anche nei sotto-rami) unità che non risultano rurali in catasto:
+  né in D/10, rurale da sé, né con l'annotazione di ruralità (`ruralita`
+  dell'unità: vuota, abitativa, strumentale; DM 26/7/2012 art. 1 c. 2).
+  Approvato dall'utente il 2026-12-01 (issue #6).
 - **Archiviare** è l'azione normale (`attivo = false`): il ramo sparisce
   dall'albero e dal selettore (nulla si sposta sotto di lui) ma resta con figli, relazioni e documenti;
   si può riattivare. **Cancellare** è l'eccezione (decisione dell'utente del
@@ -349,7 +352,9 @@ personali (verificato con l'Archivio Fiscale il 2026-11-27, issue #5):
 ### Import visure
 
 Le visure scrivono i diritti reali come relazioni (tipo dalla visura,
-quota, date). La chiave del bene non cambia (comune + foglio + particella
+quota, date). L'annotazione di
+ruralità si leggerà dalle visure nella fase 5 (oggi si inserisce a mano).
+La chiave del bene non cambia (comune + foglio + particella
 + denominatore + subalterno). Se una visura più recente cambia gli
 intestatari, l'import propone di chiudere le relazioni vecchie con una
 data di fine. L'import dei terreni (porzioni, intestatari) e la proposta
@@ -434,8 +439,7 @@ Ogni fase si rilascia da sola.
      `/raggruppamenti`, scheda del ramo con figli e relazioni, percorso del
      ramo e relazioni ereditate sulla scheda del bene.
    - **4b, interfaccia completa** (fatta il 2026-12-01; piano
-     `docs/superpowers/plans/2026-11-27-beni-fase4b-documenti-interfaccia.md`;
-     l'avviso `FONDO`, issue #6, resta da decidere): documenti sui rami (tipologie per
+     `docs/superpowers/plans/2026-11-27-beni-fase4b-documenti-interfaccia.md`): documenti sui rami (tipologie per
      `entity_type`), documenti dei rami antenati sulla scheda del bene,
      relazioni ereditate sulla scheda del ramo, rifiniture dell'albero.
    - **4c, selettore e applica a tutti**: selettore unico di beni e rami

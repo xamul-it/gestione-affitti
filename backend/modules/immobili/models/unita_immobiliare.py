@@ -30,6 +30,8 @@ class UnitaImmobiliare(Bene):
     piano = Column(String(20))
     classe_energetica = Column(String(10))
     rendita_catastale = Column(Float)
+    # Rurality annotation in the cadastre: None, ABITATIVA or STRUMENTALE (D/10 units need none).
+    ruralita = Column(String(20), nullable=True)
 
     # FK to public.immo_categorie_catastali (domain data)
     categoria_catastale_id = Column(
