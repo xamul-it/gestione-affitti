@@ -21,6 +21,8 @@ from typing import Dict, List, Optional
 from .impaginazione_compatta import is_compatta, righe_canoniche
 from .models import FabbricatoParsed, FormatoVisura, IntestatoParsed, VisuraFormatError, VisuraParsed
 from .text import (
+    TESTATA_PAGINA,
+    assegna_atto,
     build_intestato,
     normalize_categoria,
     parse_it_date,
@@ -60,6 +62,9 @@ _ENTRY = re.compile(r"^(\d+)\.\s+(\S.*)$")
 _CF = re.compile(r"^\(CF ([A-Z0-9]{11,16})\)")
 _NATO = re.compile(r"^nat[oa] (?:a|in) (.+?) il (\d{2}/\d{2}/\d{4})")
 _DIRITTO = re.compile(r"^Diritto di:\s*(.*)$")
+_DERIVA = re.compile(r"deriva dall'atto\s*(\d+)")
+# "1. Atto del ...", "2. RICONGIUNGIMENTO ...": the numbered deeds of the right-hand column.
+_ATTO_N = re.compile(r"(?:^|\s)(\d{1,2})\.\s+(?=[A-Z])")
 _END_INTEST = re.compile(r"^(Totale Parziale|Totale generale|Immobile di catasto|Catasto Fabbricati|Visura telematica)")
 
 
@@ -78,16 +83,44 @@ def _clean_diritto(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def _finish_entry(entry: Optional[dict], out: List[IntestatoParsed]) -> None:
+def _finish_entry(entry: Optional[dict], out: List[IntestatoParsed], atto_n: Optional[Dict[int, int]] = None) -> None:
     if not entry or not entry.get("diritto"):
         return
-    out.append(build_intestato(
+    diritto = " ".join(entry["diritto"])
+    intestato = build_intestato(
         entry["nominativo"],
         entry.get("cf"),
         entry.get("data_nascita"),
         entry.get("luogo"),
-        _clean_diritto(" ".join(entry["diritto"])),
-    ))
+        _clean_diritto(diritto),
+    )
+    out.append(intestato)
+    m = _DERIVA.search(diritto)
+    if m and atto_n is not None:
+        atto_n[id(intestato)] = int(m.group(1))
+
+
+def _right(raw: str, col: Optional[int]) -> str:
+    """Right-hand column ("Causali", the deeds) of a raw line of an intestati block. `col` is where the
+    column starts, from the first entry line: a left text that runs past it has no right part."""
+    stripped = raw.lstrip()
+    if not stripped or TESTATA_PAGINA.match(stripped):
+        return ""
+    if len(raw) - len(stripped) > _LEFT_MARGIN:
+        return stripped.strip()
+    for gap in re.compile(r"\s{2,}").finditer(raw.rstrip(), len(raw) - len(stripped)):
+        if col is None or gap.end() >= col - 2:
+            return raw[gap.end():].strip()
+    return ""
+
+
+def _atti(testi: List[str]) -> Dict[int, str]:
+    joined = " ".join(t for t in testi if t)
+    marks = list(_ATTO_N.finditer(joined))
+    return {
+        int(m.group(1)): joined[m.end():marks[k + 1].start() if k + 1 < len(marks) else len(joined)].strip()
+        for k, m in enumerate(marks)
+    }
 
 
 def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
@@ -97,7 +130,13 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
         raise VisuraFormatError("Visura analitica non riconosciuta: numero o data mancanti")
     cf_m = re.search(r"\(CF:\s*([A-Z0-9]{11,16})\)", text)
 
-    lines = righe_canoniche(text) if is_compatta(text) else [_left(l) for l in split_lines(text)]
+    compatta = is_compatta(text)
+    raw_lines = None if compatta else split_lines(text)
+    lines = righe_canoniche(text) if compatta else [_left(l) for l in raw_lines]
+    # Deeds of each intestati block (right-hand column; the compact layout has none).
+    atti_testi: Dict[int, List[str]] = {}
+    atto_n: Dict[int, int] = {}
+    atti_col: Optional[int] = None
 
     units: Dict[int, dict] = {}
     intestati_ranges: List[tuple] = []  # (from, to, [IntestatoParsed], declared rows or None)
@@ -111,7 +150,13 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
     in_diritto = False
     expect_unit_n = None
 
-    for line in lines:
+    for idx, line in enumerate(lines):
+        if mode == "intest" and raw_lines is not None:
+            raw = raw_lines[idx]
+            if atti_col is None and _ENTRY.match(line):
+                m = re.search(r"\S\s{2,}(\d{1,2}\.\s)", raw)
+                atti_col = m.start(1) if m else None
+            atti_testi.setdefault(id(intest_list), []).append(_right(raw, atti_col))
         if not line:
             in_diritto = False
             continue
@@ -119,7 +164,7 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
         hdr = _UNIT_HDR.match(line)
         if hdr:
             if mode == "intest":
-                _finish_entry(entry, intest_list)
+                _finish_entry(entry, intest_list, atto_n)
                 entry = None
             if per_immobile and hdr.group(1) == "fabbricati" and not units:
                 current = {"n": 1}
@@ -156,6 +201,7 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
             else:
                 start = end = 1
             intest_list = []
+            atti_col = None
             totale = _INTEST_TOTALE.search(line)
             intestati_ranges.append((start, end, intest_list, int(totale.group(1)) if totale else None))
             mode = "intest"
@@ -166,13 +212,13 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
 
         if mode == "intest":
             if _END_INTEST.match(line):
-                _finish_entry(entry, intest_list)
+                _finish_entry(entry, intest_list, atto_n)
                 entry = None
                 mode = None
                 continue
             e = _ENTRY.match(line)
             if e:
-                _finish_entry(entry, intest_list)
+                _finish_entry(entry, intest_list, atto_n)
                 entry = {"nominativo": e.group(2), "diritto": []}
                 in_diritto = False
                 continue
@@ -264,7 +310,14 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
             continue
 
     if mode == "intest":
-        _finish_entry(entry, intest_list)
+        _finish_entry(entry, intest_list, atto_n)
+
+    for _, _, lst, _ in intestati_ranges:
+        atti = _atti(atti_testi.get(id(lst), []))
+        for intestato in lst:
+            n = atto_n.get(id(intestato))
+            if n in atti:
+                assegna_atto([intestato], atti[n])
 
     fabbricati: List[FabbricatoParsed] = []
     for n in sorted(units):

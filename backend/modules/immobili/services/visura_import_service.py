@@ -32,14 +32,17 @@ from anagrafica_italiana.models import ComuneItalia, SoggettoAnagrafico, TipoSog
 from app.core.file_storage import file_storage
 from app.core.platform.models import Documento, EntityType, TipoDocumento, TipoDocumentoEnum
 from app.core.platform_services.documento_service import DocumentoService, FileInput
+from app.core.platform_services.relazione_service import RelazioneService
 
 from ..models import (
     CategoriaCatastale,
     TipoImmobileCategoriaMap,
     UnitaImmobiliare,
 )
+from ..models.tipo_diritto import TipoDiritto
 from ..schemas.visura_import import (
     CampoModifica,
+    ChiusuraProposta,
     DirittoProposta,
     SoggettoProposta,
     UnitaProposta,
@@ -325,6 +328,77 @@ def _data_visura_corrente(db: Session, unit_id: int):
     )
 
 
+def _iniziato_dopo(rel: dict, data_visura) -> bool:
+    return rel["data_inizio"] is not None and rel["data_inizio"] > data_visura
+
+
+def _proponi_chiusure(db: Session, visura: VisuraParsed, esistenti, visti, diritti: List[DirittoProposta],
+                      soggetti: List[SoggettoProposta], atti, quote_cambiate, avvisi: List[str]
+                      ) -> List[ChiusuraProposta]:
+    """Open rights on file that this visura (the newest of the unit) no longer lists, or lists with
+    another share. The end date is the date of the deed of the new right that replaces them: the
+    soggetto's own new right, else the new rights of the same type, else all the new rights, when they
+    agree on one date. No date (compact visure, cadastral-only operations): deselected, the user writes it.
+    A right started after the visura (entered by hand) is never closed."""
+    key_per_soggetto = {s.soggetto_id: s.key for s in soggetti if s.soggetto_id is not None}
+    nuovi = [(d, atti[(d.soggetto_key, d.tipo_diritto)]) for d in diritti if d.azione == "crea"]
+
+    def data_valida(data, rel):
+        if data is None or data > visura.data or (rel["data_inizio"] and data < rel["data_inizio"]):
+            return None
+        return data
+
+    candidati = [(rel, "quota_cambiata", d) for rel, d in quote_cambiate]
+    for rel, soggetto_id in esistenti:
+        if rel.get("provenienza") or (soggetto_id, rel["tipo"]) in visti:
+            continue
+        s = db.get(SoggettoAnagrafico, soggetto_id)
+        nome = _soggetto_display(s) if s else f"soggetto {soggetto_id}"
+        if _iniziato_dopo(rel, visura.data):
+            avvisi.append(
+                f"Diritto {rel['tipo_nome']} di {nome} iniziato il {rel['data_inizio'].strftime('%d/%m/%Y')}, "
+                "dopo la visura: non chiuso"
+            )
+            continue
+        key = key_per_soggetto.get(soggetto_id)
+        collegato = next((d for d, _ in nuovi if key is not None and d.soggetto_key == key), None)
+        candidati.append((rel, "assente", collegato))
+
+    chiusure: List[ChiusuraProposta] = []
+    for rel, motivo, collegato in candidati:
+        if collegato is not None:
+            fonti = [atti[(collegato.soggetto_key, collegato.tipo_diritto)]]
+        else:
+            fonti = [i for d, i in nuovi if _tipo_relazione(d.tipo_diritto) == rel["tipo"]] or [i for _, i in nuovi]
+        date_valide = {data_valida(i.atto_data, rel) for i in fonti}
+        data_fine = origine = None
+        if len(date_valide) == 1 and None not in date_valide:
+            data_fine = date_valide.pop()
+            origine = next(i.atto_testo for i in fonti if i.atto_data == data_fine)
+        if collegato is not None and data_fine is None:
+            collegato.selezionato = False  # closure and new right go together
+        s = db.get(SoggettoAnagrafico, rel["soggetto_id"])
+        chiusure.append(ChiusuraProposta(
+            relazione_id=rel["id"],
+            soggetto_id=rel["soggetto_id"],
+            nominativo=_soggetto_display(s) if s else f"soggetto {rel['soggetto_id']}",
+            tipo=rel["tipo"],
+            tipo_nome=rel["tipo_nome"],
+            quota_numeratore=rel["quota_numeratore"],
+            quota_denominatore=rel["quota_denominatore"],
+            data_inizio=rel["data_inizio"],
+            motivo=motivo,
+            soggetto_key=collegato.soggetto_key if collegato is not None else None,
+            tipo_diritto=collegato.tipo_diritto if collegato is not None else None,
+            data_fine=data_fine,
+            origine_data=origine,
+            selezionato=data_fine is not None,
+        ))
+    if any(c.data_fine is None for c in chiusure):
+        avvisi.append("Per alcuni diritti da chiudere la visura non indica l'atto: scrivi tu la data di fine")
+    return chiusure
+
+
 def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
     avvisi_globali = list(visura.warnings)
     soggetti, soggetti_by_key = _build_soggetti(db, visura, avvisi_globali)
@@ -384,6 +458,8 @@ def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
         diritti: List[DirittoProposta] = []
         esistenti = _diritti_esistenti(db, existing.id) if existing is not None else []
         visti = set()
+        atti: Dict[Tuple[str, TipoDiritto], IntestatoParsed] = {}  # rows of the new rights
+        quote_cambiate: List[Tuple[dict, DirittoProposta]] = []
         righe = Counter((_intestato_key(i), _tipo_relazione(i.tipo_diritto)) for i in f.intestati)
         for i in _unisci_intestati(f.intestati):
             sp = soggetti_by_key[_intestato_key(i)]
@@ -397,6 +473,7 @@ def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
                        "unite senza quota: le quote superano l'intero o non sono tutte indicate, da verificare")
                 )
             azione = "crea"
+            cambiata = None
             if sp.soggetto_id is not None:
                 for d, soggetto_id in esistenti:
                     if soggetto_id == sp.soggetto_id and d["tipo"] == tipo_rel:
@@ -409,9 +486,12 @@ def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
                                 f"{_testo_quota(d['quota_numeratore'], d['quota_denominatore'])}, "
                                 f"visura {_testo_quota(*i.quota)}"
                             )
+                            # The newest visura wins: the old share is closed and the new one created.
+                            if piu_recente is None and not _iniziato_dopo(d, visura.data):
+                                azione, cambiata = "crea", d
                         break
             superato = azione == "crea" and piu_recente is not None
-            diritti.append(DirittoProposta(
+            proposta_diritto = DirittoProposta(
                 soggetto_key=sp.key,
                 nominativo=i.nominativo,
                 tipo_diritto=i.tipo_diritto,
@@ -421,22 +501,25 @@ def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
                 azione=azione,
                 superato=superato,
                 selezionato=not superato,
-            ))
+            )
+            diritti.append(proposta_diritto)
+            if azione == "crea":
+                atti[(sp.key, i.tipo_diritto)] = i
+            if cambiata is not None:
+                quote_cambiate.append((cambiata, proposta_diritto))
         if any(d.superato for d in diritti):
             avvisi.append(
                 f"Esiste una visura più recente ({piu_recente.strftime('%d/%m/%Y')}): i diritti che non sono "
                 "a sistema sono superati e deselezionati; per registrarli come storico indica la data di fine"
             )
-        for d, soggetto_id in esistenti:
-            # The newer rights in force are missing from an older visura by definition.
-            if piu_recente is None and (soggetto_id, d["tipo"]) not in visti:
-                s = db.get(SoggettoAnagrafico, soggetto_id)
-                nome = _soggetto_display(s) if s else f"soggetto {soggetto_id}"
-                avvisi.append(f"Diritto {d['tipo_nome']} di {nome} presente a sistema ma non in visura")
+        # The newer rights in force are missing from an older visura by definition: nothing to close.
+        chiusure = [] if piu_recente is not None else _proponi_chiusure(
+            db, visura, esistenti, visti, diritti, soggetti, atti, quote_cambiate, avvisi,
+        )
 
         if existing is None:
             azione = "crea"
-        elif modifiche or any(d.azione == "crea" for d in diritti):
+        elif modifiche or chiusure or any(d.azione == "crea" for d in diritti):
             azione = "aggiorna"
         else:
             azione = "invariato"
@@ -463,9 +546,16 @@ def build_proposal(db: Session, visura: VisuraParsed) -> VisuraProposta:
             note_catastali=block,
             modifiche=modifiche,
             diritti=diritti,
+            chiusure=chiusure,
             data_visura_piu_recente=piu_recente,
             avvisi=avvisi,
         ))
+
+    # Someone who appears only in superseded rights is not created unless the user asks for it.
+    for s in soggetti:
+        suoi = [d for u in unita for d in u.diritti if d.soggetto_key == s.key]
+        if s.azione == "crea" and suoi and all(d.superato for d in suoi):
+            s.selezionato = False
 
     return VisuraProposta(
         formato=visura.formato,
@@ -493,6 +583,7 @@ class ImportResult:
     unita_create: List[int] = field(default_factory=list)
     unita_aggiornate: List[int] = field(default_factory=list)
     diritti_creati: int = 0
+    diritti_chiusi: int = 0
     documenti_allegati: int = 0
 
 
@@ -542,7 +633,37 @@ def merge_client_choices(server: VisuraProposta, client: VisuraProposta) -> Visu
             d.selezionato = scelta.selezionato if scelta is not None else False
             if d.superato and scelta is not None:
                 d.data_fine = scelta.data_fine
+        _scegli_chiusure(u, c)
+    # A superseded right selected as history brings its soggetto, deselected by default (see build_proposal).
+    soggetti = {s.key: s for s in server.soggetti}
+    for u in server.unita:
+        for d in u.diritti:
+            if u.selezionato and d.selezionato and d.superato:
+                soggetti[d.soggetto_key].selezionato = True
     return server
+
+
+def _stato_chiusure(u: UnitaProposta) -> set:
+    return {(x.relazione_id, x.motivo, x.data_inizio, x.quota_numeratore, x.quota_denominatore,
+             x.soggetto_key, x.tipo_diritto) for x in u.chiusure}
+
+
+def _scegli_chiusure(server: UnitaProposta, client: UnitaProposta) -> None:
+    """The relations to close come from the server; the client only selects them and writes the end
+    date. A closure tied to a new right of the same soggetto follows that right's selection."""
+    if _stato_chiusure(client) != _stato_chiusure(server):
+        raise VisuraImportError(STALE_MSG)
+    scelte = {x.relazione_id: x for x in client.chiusure}
+    diritti = {(d.soggetto_key, d.tipo_diritto): d for d in server.diritti}
+    for ch in server.chiusure:
+        scelta = scelte[ch.relazione_id]
+        ch.data_fine = scelta.data_fine
+        collegato = diritti.get((ch.soggetto_key, ch.tipo_diritto)) if ch.soggetto_key else None
+        ch.selezionato = collegato.selezionato if collegato is not None else scelta.selezionato
+
+
+def chiude_diritti(proposta: VisuraProposta) -> bool:
+    return any(u.selezionato and any(c.selezionato for c in u.chiusure) for u in proposta.unita)
 
 
 def _label(u: UnitaProposta) -> str:
@@ -561,6 +682,9 @@ def _validate(db: Session, proposta: VisuraProposta) -> Dict[str, UnitaImmobilia
         for d in u.diritti:
             if d.selezionato and d.superato:
                 _valida_fine_superato(d, proposta.data_visura, u.data_visura_piu_recente)
+        for ch in u.chiusure:
+            if ch.selezionato:
+                _valida_chiusura(ch, proposta.data_visura)
         if u.azione == "crea":
             missing = [c for c in ("tipo", "indirizzo", "citta") if not (getattr(u, c) or "").strip()]
             if missing:
@@ -582,6 +706,21 @@ def _valida_fine_superato(d: DirittoProposta, dal, al) -> None:
         raise VisuraImportError(
             f"La data di fine del diritto superato di {d.nominativo} deve essere "
             f"tra il {dal.strftime('%d/%m/%Y')} e il {al.strftime('%d/%m/%Y')}"
+        )
+
+
+def _valida_chiusura(ch: ChiusuraProposta, data_visura) -> None:
+    diritto = f"il diritto {ch.tipo_nome.lower()} di {ch.nominativo}"
+    if ch.data_fine is None:
+        raise VisuraImportError(f"Indica la data di fine per {diritto}")
+    if ch.data_fine > data_visura:
+        raise VisuraImportError(
+            f"La data di fine per {diritto} non può essere successiva alla visura del {data_visura.strftime('%d/%m/%Y')}"
+        )
+    if ch.data_inizio and ch.data_fine < ch.data_inizio:
+        raise VisuraImportError(
+            f"La data di fine per {diritto} non può precedere l'inizio del diritto "
+            f"({ch.data_inizio.strftime('%d/%m/%Y')})"
         )
 
 
@@ -719,6 +858,15 @@ def apply_proposal(
                     changed = True
                 if changed:
                     result.unita_aggiornate.append(unit.id)
+            # Closures first: the core refuses two open relations of the same soggetto and type.
+            chiuse = 0
+            for ch in u.chiusure:
+                if ch.selezionato:
+                    RelazioneService(db, tenant_schema, user_id).aggiorna(ch.relazione_id, data_fine=ch.data_fine)
+                    chiuse += 1
+            result.diritti_chiusi += chiuse
+            if chiuse and u.azione != "crea" and unit.id not in result.unita_aggiornate:
+                result.unita_aggiornate.append(unit.id)
             esistenti = {(sid, d["tipo"]) for d, sid in _diritti_esistenti(db, unit.id)}
 
             diritti_aggiunti = 0
@@ -744,10 +892,13 @@ def apply_proposal(
                 _visura_documento(db, service, unit.id, proposta, pdf_bytes, filename, saved_files, result)
 
         db.commit()
-    except Exception:
+    except Exception as exc:
         db.rollback()
         for path in saved_files:
             file_storage.delete_file(path, tenant_schema)
         logger.exception("Import visura %s fallito: rollback eseguito", proposta.numero_visura)
+        if isinstance(exc, ValueError) and not isinstance(exc, VisuraImportError):
+            # Rules of the relations (e.g. two open rights of the same soggetto): shown to the user.
+            raise VisuraImportError(str(exc)) from exc
         raise
     return result

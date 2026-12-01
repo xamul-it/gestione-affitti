@@ -250,13 +250,34 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   selezionandoli si registrano come storico, con una data di fine
   obbligatoria tra la data di questa visura e quella più recente. I diritti
   più recenti non danno l'avviso "presente a sistema ma non in visura".
+  Un'anagrafica da creare che compare solo in diritti superati parte
+  deselezionata e si seleziona da sé scegliendo uno di quei diritti.
 - I diritti entrano come relazioni dei diritti reali (`core_relazioni`), non
   più come proprietari: comproprietario e proprietario sono entrambi
   `proprieta`, con la quota. La quota è quella scritta in visura come
   frazione, non ridotta (2/4 resta 2/4). Alla riesecuzione dell'import una
   relazione aperta dello stesso soggetto e tipo non viene ricreata; se la
   quota differisce (confronto tra frazioni: 2/4 = 1/2) compare l'avviso
-  "Quota diversa" e nulla viene modificato.
+  "Quota diversa" e, se la visura è la più recente del bene, si propone di
+  chiudere la vecchia quota e creare la nuova.
+- **Chiusura proposta** (visura più recente o uguale a quella del bene): i
+  diritti reali aperti che la visura non elenca più, o elenca con un'altra
+  quota, compaiono in "Diritti da chiudere" con una data di fine. La data è
+  quella dell'atto da cui deriva il nuovo diritto (colonna degli atti
+  nell'analitica, riga "DATI DERIVANTI DA" in sintetica e tabellare): prima
+  il nuovo diritto dello stesso soggetto, poi quelli dello stesso tipo, poi
+  tutti se hanno una sola data. Frazionamenti, variazioni, costituzioni,
+  impianto meccanografico non spostano diritti e non danno date; il formato
+  compatto non ha atti. Senza data la chiusura è deselezionata e la data si
+  scrive a mano; selezionata, la data è obbligatoria, non successiva alla
+  visura e non anteriore all'inizio del diritto. La chiusura di un soggetto
+  che riceve un nuovo diritto nella stessa visura (quota cambiata, nuda
+  proprietà che diventa piena) segue la selezione del nuovo diritto: tutte e
+  due o nessuna. Un diritto iniziato dopo la data della visura (inserito a
+  mano) non si chiude: solo un avviso. Le chiusure si eseguono prima delle
+  creazioni, nella stessa transazione; servono `immobile.edit` (403) e una
+  proposta ancora valida (le relazioni cambiate dall'anteprima danno "ricarica
+  la visura"). L'esito conta i "Diritti chiusi".
 - Alla conferma tutto in una transazione; il PDF viene riletto lato server e
   allegato a ogni unità creata o aggiornata.
 - Le modifiche ai campi catastali (da visura o a mano) vanno nel registro

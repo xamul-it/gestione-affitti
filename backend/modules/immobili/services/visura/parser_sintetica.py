@@ -15,12 +15,14 @@ from typing import Dict, List, Optional
 
 from .models import FabbricatoParsed, FormatoVisura, VisuraFormatError, VisuraParsed
 from .text import (
+    assegna_atto,
     build_intestato,
     normalize_categoria,
     parse_it_date,
     parse_it_decimal,
     split_indirizzo,
     split_lines,
+    testo_derivanti,
 )
 from .totali import totali_tabellare
 
@@ -166,6 +168,8 @@ def parse_sintetica(text: str) -> VisuraParsed:
             intest_block = im.group(1)
             continue
         if line.startswith("DATI DERIVANTI DA"):
+            if mode == "intest" and intest_block is not None:
+                assegna_atto(blocks.get(intest_block, {}).get("intestati", []), testo_derivanti(lines, i))
             mode = None
             continue
 

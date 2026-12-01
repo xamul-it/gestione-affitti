@@ -32,6 +32,7 @@ from ..services.visura_import_service import (
     VisuraImportError,
     apply_proposal,
     build_proposal,
+    chiude_diritti,
     merge_client_choices,
 )
 
@@ -40,6 +41,8 @@ logger = logging.getLogger(__name__)
 
 # Apply creates/updates anagrafiche, unità, diritti and attaches documents.
 REQUIRED_PERMISSIONS = ["documenti.write", "soggetto.create", "soggetto.edit"]
+# Closing a right on file changes the bene, as from its own page.
+PERMESSO_CHIUSURA = "immobile.edit"
 TIPI_DOCUMENTO_SUPPORTATI = {"VISURA_CATASTALE"}
 MAX_SIZE = 10 * 1024 * 1024
 EXPIRED_MSG = "Upload scaduto o non trovato, ricarica la visura"
@@ -107,7 +110,11 @@ def apply_import_visura(
         # Values always come from the PDF re-parsed server-side; the client
         # only contributes its selections and the editable fields.
         proposta = merge_client_choices(build_proposal(db, visura), body.proposta)
-        result = apply_proposal(db, proposta, content, filename, tenant_schema)
+        if current_user is not None and chiude_diritti(proposta) and not current_user.has_permission(PERMESSO_CHIUSURA):
+            raise HTTPException(
+                status_code=403, detail=f"Per chiudere i diritti superati serve il permesso {PERMESSO_CHIUSURA}",
+            )
+        result = apply_proposal(db, proposta, content, filename, tenant_schema, user_id=getattr(current_user, "id", None))
     except VisuraImportError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     except IntegrityError:

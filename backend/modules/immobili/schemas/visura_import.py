@@ -53,6 +53,26 @@ class DirittoProposta(BaseModel):
     selezionato: bool = True
 
 
+class ChiusuraProposta(BaseModel):
+    """An open right on file that the newer visura no longer lists (motivo "assente") or lists with
+    another share ("quota_cambiata"): proposed for closing with data_fine. When the same soggetto gets a
+    new right in this visura (soggetto_key + tipo_diritto), closure and new right go together."""
+    relazione_id: int
+    soggetto_id: int
+    nominativo: str
+    tipo: str
+    tipo_nome: str
+    quota_numeratore: Optional[int] = None
+    quota_denominatore: Optional[int] = None
+    data_inizio: Optional[date] = None
+    motivo: Literal["assente", "quota_cambiata"]
+    soggetto_key: Optional[str] = None
+    tipo_diritto: Optional[TipoDiritto] = None
+    data_fine: Optional[date] = None
+    origine_data: Optional[str] = None  # the deed the proposed date comes from
+    selezionato: bool = True
+
+
 class UnitaProposta(BaseModel):
     key: str
     azione: Azione
@@ -75,6 +95,7 @@ class UnitaProposta(BaseModel):
     note_catastali: str
     modifiche: List[CampoModifica] = []
     diritti: List[DirittoProposta] = []
+    chiusure: List[ChiusuraProposta] = []
     data_visura_piu_recente: Optional[date] = None
     avvisi: List[str] = []
     selezionato: bool = True
@@ -101,4 +122,5 @@ class VisuraImportResult(BaseModel):
     unita_create: List[int]
     unita_aggiornate: List[int]
     diritti_creati: int
+    diritti_chiusi: int = 0
     documenti_allegati: int

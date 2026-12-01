@@ -31,6 +31,49 @@ TESTATA_PAGINA = re.compile(
 )
 
 
+# Cadastral-only operations: they change the unit, not who holds the rights.
+_VARIAZIONE_CATASTALE = re.compile(
+    r"^(FRAZIONAMENTO|FUSIONE|VARIAZIONE|DIVISIONE|COSTITUZIONE|AMPLIAMENTO|DEMOLIZIONE|"
+    r"ESATTA RAPPRESENTAZIONE|UNITA'? AFFERENTI|IMPIANTO MECCANOGRAFICO|TABELLA DI VARIAZIONE|"
+    r"CLASSAMENTO|RETTIFICA DI CLASSAMENTO|SOPPRESSIONE|ULTIMAZIONE|RISTRUTTURAZIONE)\b",
+    re.IGNORECASE,
+)
+_ATTO_DATA = re.compile(r"\bdel\s+(\d{2}/\d{2}/\d{4})", re.IGNORECASE)
+ATTO_MAX_LEN = 300
+
+
+def leggi_atto(testo: Optional[str]) -> Tuple[Optional[date], Optional[str]]:
+    """(date, text) of the deed a right derives from; the date only for deeds that move rights."""
+    testo = re.sub(r"\s+", " ", testo or "").strip()[:ATTO_MAX_LEN]
+    if not testo:
+        return None, None
+    m = _ATTO_DATA.search(testo)
+    if m is None or _VARIAZIONE_CATASTALE.match(testo):
+        return None, testo
+    try:
+        return parse_it_date(m.group(1)), testo
+    except ValueError:
+        return None, testo
+
+
+def testo_derivanti(lines: list, i: int, etichetta: str = "DATI DERIVANTI DA") -> str:
+    """Text of a "DATI DERIVANTI DA" row (sintetica, tabellare) with its indented continuation lines."""
+    parti = [lines[i].strip()[len(etichetta):].strip()]
+    for riga in lines[i + 1:]:
+        testo = riga.strip()
+        if not testo or len(riga) - len(riga.lstrip()) < 20 or TESTATA_PAGINA.match(testo):
+            break
+        parti.append(testo)
+    return " ".join(parti)
+
+
+def assegna_atto(intestati: list, testo: str) -> None:
+    data, testo = leggi_atto(testo)
+    for i in intestati:
+        if i.atto_testo is None:
+            i.atto_data, i.atto_testo = data, testo
+
+
 def pdf_to_text(pdf_bytes: bytes) -> str:
     if not pdf_bytes.startswith(b"%PDF"):
         raise VisuraFormatError("Il file caricato non è un PDF valido")
