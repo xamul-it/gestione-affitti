@@ -13,13 +13,15 @@ Each unit is a block "Immobile di catasto fabbricati - n.N"; intestati come
 in "Intestazione attuale degli immobili dal n. A al n. B" (or
 "dell'immobile n. N") and apply to that range of units. The compact layout
 (no right column) is first rewritten as these lines, see
-impaginazione_compatta.py.
+impaginazione_compatta.py; its land parcels are read by parser_terreni.py
+(the two-column layout only counts them: no sample).
 """
 import re
 from typing import Dict, List, Optional
 
 from .impaginazione_compatta import is_compatta, righe_canoniche
-from .models import FabbricatoParsed, FormatoVisura, IntestatoParsed, VisuraFormatError, VisuraParsed
+from .models import FabbricatoParsed, FormatoVisura, IntestatoParsed, TerrenoParsed, VisuraFormatError, VisuraParsed
+from .parser_terreni import leggi_terreni
 from .text import (
     TESTATA_PAGINA,
     assegna_atto,
@@ -30,7 +32,7 @@ from .text import (
     split_indirizzo,
     split_lines,
 )
-from .totali import totali_analitica
+from .totali import NON_IMPORTATI, totali_analitica, totali_terreni
 
 _LEFT_MARGIN = 20
 
@@ -359,6 +361,8 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
         if dichiarati is not None and dichiarati != len(lst) and any(start <= n <= end for n in units)
     ]
     n_fabbricati, n_terreni, rendita = totali_analitica(text)
+    terreni = _terreni(text, intestati_ranges, terreni_count, warnings) if compatta else []
+    dominicale, agrario, superficie = totali_terreni(text)
 
     return VisuraParsed(
         formato=FormatoVisura.ANALITICA,
@@ -372,4 +376,28 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
         terreni_dichiarati=n_terreni,
         rendita_dichiarata=rendita,
         errori=errori,
+        terreni=terreni,
+        terreni_reddito_dominicale_dichiarato=dominicale,
+        terreni_reddito_agrario_dichiarato=agrario,
+        terreni_superficie_dichiarata=superficie,
     )
+
+
+def _terreni(text: str, intestati_ranges: List[tuple], blocchi: int, warnings: List[str]) -> List[TerrenoParsed]:
+    """The land parcels with their intestati: all of them or none (one unreadable parcel, or one
+    without intestati, leaves the whole list empty with a warning; the fabbricati are still imported)."""
+    letti, problemi = leggi_terreni(text)
+    for n in sorted(letti):
+        for start, end, lst, dichiarati in intestati_ranges:
+            if start <= n <= end:
+                letti[n].intestati = list(lst)
+                if dichiarati is not None and dichiarati != len(lst):
+                    problemi.append(f"per il terreno n.{n} la visura dichiara {dichiarati} intestati, letti {len(lst)}")
+        if not letti[n].intestati:
+            problemi.append(f"Nessun intestato trovato per il terreno n.{n}")
+    if problemi or len(letti) != blocchi:
+        warnings.extend(problemi)
+        if letti or blocchi:
+            warnings.append(NON_IMPORTATI)
+        return []
+    return [letti[n] for n in sorted(letti)]

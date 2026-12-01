@@ -282,6 +282,27 @@ def relazioni_del_bene(db: Session, tenant_schema: Optional[str], bene_id: int,
     return _per_famiglia(db, relazioni_effettive(db, bene_id), solo_correnti)
 
 
+def diritti_reali_dei_beni(db: Session, bene_ids) -> Dict[int, List[dict]]:
+    """Own diritti_reali relations (open and closed) of several beni with one query, as
+    relazioni_del_bene gives them; rights sit only on beni, never on rami."""
+    ids = sorted(set(bene_ids))
+    out: Dict[int, List[dict]] = {i: [] for i in ids}
+    if not ids:
+        return out
+    righe = (
+        db.query(Relazione, RuoloDisponibile)
+        .join(RuoloDisponibile, RuoloDisponibile.id == Relazione.ruolo_id)
+        .filter(Relazione.entity_type == ENTITY_TYPE, Relazione.entity_id.in_(ids),
+                RuoloDisponibile.modulo_id == MODULO, RuoloDisponibile.famiglia == "diritti_reali")
+        .order_by(Relazione.id)
+        .all()
+    )
+    bene_di = {r.id: r.entity_id for r, _ in righe}
+    for riga in _per_famiglia(db, [RelazioneEffettiva(r, t, None) for r, t in righe], False)["diritti_reali"]:
+        out[bene_di[riga["id"]]].append(riga)
+    return out
+
+
 def relazioni_del_raggruppamento(db: Session, tenant_schema: Optional[str], raggruppamento_id: int,
                                  solo_correnti: bool = False,
                                  antenati_visibili: Optional[set] = None) -> Dict[str, List[dict]]:

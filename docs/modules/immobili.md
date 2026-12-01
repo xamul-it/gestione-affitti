@@ -229,10 +229,35 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   non coincidono l'import si ferma con un errore che dice cosa manca (422
   "Lettura incompleta…"), senza importare nulla. Un totale non scritto in
   visura non si controlla. Nessun immobile letto è sempre un errore.
-- **Terreni**: contati e segnalati con un avviso, senza bloccare i fabbricati;
-  anche un loro numero diverso da quello dichiarato è solo un avviso. Una
-  visura di soli terreni dà un errore chiaro ("l'import dei terreni non è
-  ancora disponibile").
+- **Terreni** (`parser_terreni.py`): si leggono dall'analitica compatta
+  (l'unica con un campione); nelle altre impaginazioni sono solo contati con
+  un avviso. Particella intera (qualità, classe, superficie, redditi in euro,
+  lire ignorate, deduzioni) o divisa in porzioni (tabella a colonne: le
+  colonne si ricavano dalle posizioni della riga "Porzione", la qualità di
+  più parole va a capo sopra e sotto l'etichetta). Deduzioni senza la lettera
+  della legenda e ordinate (`AF, AM, CF3`); particella `30/2` → denominatore
+  `2`. Controlli: porzioni contro i totali della particella, numero di
+  terreni, redditi e superficie contro il "Totale generale", intestati per
+  gruppo di terreni. **Tutti o nessuno**: un terreno illeggibile o un totale
+  diverso lascia fuori i terreni di quella visura con un avviso ("I terreni di
+  questa visura non vengono importati"), i fabbricati si importano lo stesso.
+  Una visura di soli terreni si legge; se i terreni non si leggono è un
+  errore.
+- **Import dei terreni** (`visura_import_terreni.py`; soggetti, diritti,
+  documento e chiave del bene in `visura_import_comune.py`): sezione
+  "Terreni" della proposta, con le stesse regole dei diritti delle unità
+  (visura vecchia, chiusure, righe unite). Un terreno a sistema si aggiorna
+  solo in partita e porzioni: le porzioni si confrontano come dati (zeri,
+  maiuscole e ordine delle deduzioni non contano) e, se cambiano, sono una
+  sola modifica "porzioni" che le sostituisce in blocco e registra la
+  variazione della superficie. Nome, tipologia, edificabile, esente IMU,
+  servitù e note restano dell'utente. Gli **enti urbani** non si creano
+  (avviso; si leggono anche senza redditi) e i loro soli intestatari non sono
+  proposti. Valori più lunghi delle colonne rendono il terreno non
+  interpretabile. Un bene a sistema con un `comune_codice` diverso da quello
+  della visura (es. dopo una fusione di comuni) non viene abbinato. I terreni con gli stessi intestati hanno lo stesso `gruppo`.
+  Chi non ha `terreno.view` non vede i terreni nella proposta (avviso) e non
+  li importa.
 - Proposta di modifiche da confermare: anagrafiche da aggiungere, unità da
   aggiungere o aggiornare (campo per campo), diritti da aggiungere.
 - Abbinamento: soggetto per codice fiscale; senza CF, una riga con la data
@@ -240,7 +265,14 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   nascita (con più anagrafiche uguali nessuna è abbinata: avviso e creazione
   deselezionata), una riga senza nascita è un ente, abbinato per ragione
   sociale; unità per comune + foglio + particella + subalterno (zeri
-  iniziali ignorati); diritto per unità + soggetto + tipo di relazione.
+  iniziali ignorati); bene per comune (codice catastale se l'hanno
+  entrambi, altrimenti nome) + sezione (solo se l'hanno entrambi) + foglio +
+  particella + denominatore + subalterno, zeri iniziali ignorati: un'unità e
+  un terreno con gli stessi dati sono due beni (il D/10 e la sua particella);
+  più beni corrispondenti → nessuno abbinato, avviso, creazione
+  deselezionata; diritto per bene + soggetto + tipo di relazione. I beni
+  nuovi ricevono il `comune_codice` della visura e un codice unico fra tutti i
+  beni.
 - Stesso soggetto con lo stesso diritto su più righe (es. 1/2 e 1/4 per
   titoli diversi): una sola relazione con la somma delle quote sul
   denominatore comune (minimo comune multiplo se diversi, mai ridotta), i
@@ -291,7 +323,8 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   `soggetto.view`, `soggetto.create`, `soggetto.edit` e `immobile.view` (anche dal caricamento
   unico dei documenti); alla conferma servono inoltre i permessi dei beni
   scritti, come dalle loro pagine: `immobile.create` per creare un immobile,
-  `immobile.edit` per aggiornarlo, aggiungere o chiudere diritti (403
+  `immobile.edit` per aggiornarlo, aggiungere o chiudere diritti, e allo
+  stesso modo `terreno.create` / `terreno.edit` per i terreni (403
   "Permessi insufficienti per questo import").
 - Alla conferma tutto in una transazione; il PDF viene riletto lato server e
   allegato a ogni unità creata o aggiornata.
@@ -299,8 +332,9 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   `immo_variazioni_catastali`, consultabile nella scheda immobile.
 
 Limiti noti: nomi tutti
-maiuscoli; sezione urbana ignorata; terreni solo contati, non importati;
-riepilogo IMU/TASI non supportato.
+maiuscoli; sezione urbana delle unità non scritta (usata solo se il bene a
+sistema ce l'ha); terreni letti solo dall'analitica compatta; riepilogo
+IMU/TASI non supportato.
 
 ### 4.2 Caricamento unico dei documenti
 
@@ -373,9 +407,6 @@ link della dashboard, icone dei documenti schiacciate e pulsanti dei form
   può ancora mettere in un contratto né importare da visura;
 - il form "Collega" della scheda cerca il bene con una ricerca sua (al
   massimo 20 risultati): la sostituirà il selettore unico della fase 3;
-- l'import visure genera i codici delle unità guardando solo le unità: un
-  terreno creato a mano con un codice dello stesso formato (es. `FC00003`)
-  può farlo fallire (da sistemare con l'import dei terreni);
 - cancellando un'unità le sue spese ricorrenti spariscono ma la scadenza
   collegata nello scadenzario resta attiva.
 

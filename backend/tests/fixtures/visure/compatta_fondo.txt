@@ -1,0 +1,181 @@
+                                                                              Data: 02/03/2025
+Direzione Provinciale di Modena                                               Ora: 10:00:00
+Ufficio Provinciale - Territorio                                              Numero Pratica: T200/2025
+Servizi Catastali                                                             Pag: 1 - Segue
+
+
+
+
+                                   Visura attuale per soggetto
+                        Situazione degli atti informatizzati al 02/03/2025
+
+Dati della richiesta
+Terreni e Fabbricati siti in tutta la provincia di MODENA
+
+
+           Soggetto richiesto:
+           VERDI Anna nata a PARMA (PR) il 04/05/1980 (CF: VRDNNA80E44G337X)
+           Totali immobili: di catasto fabbricati 1, di catasto terreni 4
+
+
+           Immobile di catasto fabbricati - n.1
+
+
+  Dati identificativi: Comune di CARPI (B819) (MO)
+  Foglio 7 Particella 154
+  Indirizzo: VIA DEI CAMPI n. 7 Piano T-1
+  Dati di classamento: Rendita: Euro 900,00, Categoria D/10a)
+  RICHIESTA RURALITA' CON DOMANDA DI PROT.1 DEL 01/10/2012 Classamento e rendita validati
+  Particelle corrispondenti al catasto terreni: Comune di CARPI (B819) (MO) Foglio 7 Particella 154
+
+  Intestazione attuale dell'immobile n. 1 - totale righe intestati: 2
+
+  1. VERDI Carlo (CF VRDCRL50A01G337X) Nato a PARMA (PR) il 01/01/1950 Diritto di: Usufrutto
+  per 1/1
+  2. VERDI Anna (CF VRDNNA80E44G337X) Nata a PARMA (PR) il 04/05/1980
+  Diritto di: Nuda proprieta' per 1/1
+
+
+
+
+  Totale Parziale
+
+  Catasto Fabbricati
+
+  Immobili siti nel comune di CARPI (B819)
+  Numero immobili: 1 Rendita: euro 900,00
+                                                                                  Data: 02/03/2025
+Direzione Provinciale di Modena                                                   Ora: 10:00:00
+Ufficio Provinciale - Territorio                                                  Numero Pratica: T200/2025
+Servizi Catastali                                                                 Pag: 2 - Segue
+
+
+
+
+             Immobile di catasto terreni - n.2
+
+
+  Dati identificativi: Comune di CARPI (B819) (MO)
+  Foglio 7 Particella 25
+  Dati di classamento: Redditi: dominicale Euro 64,31 Lire 124.523; agrario Euro 54,04 Lire 104.630
+  Superficie: 10.463 m2
+  Particella con qualità: SEMINATIVO di classe 3
+  Il reddito dominicale è stato calcolato tenendo conto delle seguenti deduzioni: CF3c) AFb) AMd)
+  Partita: 5001
+
+
+
+             Immobile di catasto terreni - n.3
+
+
+  Dati identificativi: Comune di CARPI (B819) (MO)
+  Foglio 7 Particella 21
+  Dati di classamento:
+  Particella divisa in 2 porzioni
+  Totali particella:
+  Redditi: dominicale Euro 0,31
+            agrario     Euro 0,12
+  Superficie: 426 m2
+  Il reddito dominicale è stato calcolato tenendo conto delle eventuali deduzioni indicate in tabella
+
+  Porzione       AA          AB
+  Reddito        Euro 0,25   Euro 0,06
+  dominicale
+  Reddito        Euro 0,09   Euro 0,03
+  agrario
+  Deduzioni      AFb)        AFb)
+  Superficie m2 363          63
+                 BOSCO       PASCOLO
+  Qualità        CEDUO
+  Classe         2           2
+                                                                                  Data: 02/03/2025
+Direzione Provinciale di Modena                                                   Ora: 10:00:00
+Ufficio Provinciale - Territorio                                                  Numero Pratica: T200/2025
+Servizi Catastali                                                                 Pag: 3 - Segue
+
+
+
+
+           Immobile di catasto terreni - n.4
+
+
+  Dati identificativi: Comune di CARPI (B819) (MO)
+  Foglio 7 Particella 24
+  Dati di classamento: Redditi: dominicale Euro 16,28; agrario Euro 12,45
+  Superficie: 1.236 m2
+  Particella con qualità: SEMIN IRRIG di classe U
+
+  Intestazione attuale degli immobili dal n. 2 al n. 4 - totale righe intestati: 2
+
+  1. VERDI Carlo (CF VRDCRL50A01G337X) Nato a PARMA (PR) il 01/01/1950 Diritto di: Usufrutto
+  per 1/1
+  2. VERDI Anna (CF VRDNNA80E44G337X) Nata a PARMA (PR) il 04/05/1980
+  Diritto di: Nuda proprieta' per 1/1
+
+
+
+
+  Totale Parziale
+
+  Catasto Terreni
+
+  Immobili siti nel comune di CARPI (B819)
+  Numero immobili: 3 Reddito dominicale: euro 80,90 Reddito agrario: euro 66,61 Superficie: 12.125 m2
+
+
+           Immobile di catasto terreni - n.5
+
+
+  Dati identificativi: Comune di CARPI (B819) (MO)
+  Foglio 7 Particella 68
+  Dati di classamento: Redditi: dominicale Euro 329,53; agrario Euro 122,47
+  Superficie: 10.310 m2
+  Particella con qualità: FRUTTETO di classe 1
+  Il reddito dominicale è stato calcolato tenendo conto delle seguenti deduzioni: AMd) AFb) CF3c)
+
+  Intestazione attuale dell'immobile n. 5 - totale righe intestati: 2
+
+  1. SOCIETA' AGRICOLA ESEMPIO S.S. (CF 01234567890) sede in CARPI (MO) Diritto di: Usufrutto
+  per 1/1
+  2. VERDI Anna (CF VRDNNA80E44G337X) Nata a PARMA (PR) il 04/05/1980
+  Diritto di: Nuda proprieta' per 1/1 in regime di separazione dei beni
+                                                                                  Data: 02/03/2025
+Direzione Provinciale di Modena                                                   Ora: 10:00:00
+Ufficio Provinciale - Territorio                                                  Numero Pratica: T200/2025
+Servizi Catastali                                                                 Pag: 4 - Fine
+
+
+
+
+  Totale Parziale
+
+  Catasto Terreni
+
+  Immobili siti nel comune di CARPI (B819)
+  Numero immobili: 1 Reddito dominicale: euro 329,53 Reddito agrario: euro 122,47 Superficie: 10.310 m2
+
+
+
+
+  Totale generale
+
+  Catasto Fabbricati
+  Totale immobili: 1 Rendita: euro 900,00
+
+  Catasto Terreni
+  Totale immobili: 4 Reddito dominicale: euro 410,43 Reddito agrario: euro 189,08 Superficie: 22.435 m2
+
+
+
+
+  Visura telematica
+
+
+
+
+  Legenda
+
+  a) D/10: Fabbricati per funzioni produttive connesse alle attivita` agricole
+  b) AF: Consorzio esempio - generale
+  c) CF3: Consorzio esempio - fossatello
+  d) AM: Consorzio esempio di 2a categoria

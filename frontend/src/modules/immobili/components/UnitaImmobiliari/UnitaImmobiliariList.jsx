@@ -1,9 +1,8 @@
 import { DataTable } from '../../../../core/components';
 import UnitaImmobiliareForm from './UnitaImmobiliareForm';
-import { useState } from 'react';
 import ImportButton from '../../../../components/Platform/ImportButton';
 import { renderIcon } from '../../../../components/Navigation/iconRegistry.jsx';
-import ImportVisuraModal from '../ImportVisura/ImportVisuraModal';
+import CaricaDaDocumentoButton from '../ImportVisura/CaricaDaDocumentoButton';
 import './UnitaImmobiliari.css';
 
 const unitaTableConfig = {
@@ -83,7 +82,6 @@ function UnitaImmobiliareFormModal({ entity, onClose }) {
 }
 
 function UnitaImmobiliariList() {
-  const [showVisuraImport, setShowVisuraImport] = useState(false);
 
   return (
     <div className="unita-immobiliari-container">
@@ -98,28 +96,16 @@ function UnitaImmobiliariList() {
         }}
         customActions={({ table }) => (
           <>
-            <button
-              className="btn-import"
-              onClick={() => setShowVisuraImport(true)}
+            <CaricaDaDocumentoButton
               title="Importa unità immobiliari e proprietari da una visura catastale"
-            >
-              <span className="btn-import-icon" aria-hidden="true">
-                {renderIcon('upload', { size: 16, className: 'btn-import-icon-svg', fallbackClassName: 'btn-import-icon-svg' })}
-              </span>
-              Carica da documento
-            </button>
+              onImported={() => table.refresh()}
+            />
             <ImportButton
               moduleName="affitti_lungo"
               entityName="UnitaImmobiliare"
               entityLabel="Unita Immobiliari"
               onImportComplete={() => table.refresh()}
             />
-            {showVisuraImport && (
-              <ImportVisuraModal
-                onClose={() => setShowVisuraImport(false)}
-                onImported={() => table.refresh()}
-              />
-            )}
           </>
         )}
       />

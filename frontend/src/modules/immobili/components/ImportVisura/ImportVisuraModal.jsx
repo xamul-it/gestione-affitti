@@ -6,6 +6,7 @@ import { FormModal } from '../../../../core/components/FormBuilder/FormModal';
 import { ConfirmDialog } from '../../../../core/components/common/ConfirmDialog';
 import { LoadingSpinner } from '../../../../core/components/common/LoadingSpinner';
 import { Badge, Button, FormField } from '../../../../components/UI';
+import { haAreCa } from '../../utils/superficie';
 import './ImportVisuraModal.css';
 
 /**
@@ -19,6 +20,10 @@ import './ImportVisuraModal.css';
  *         previous import keeps anagrafiche shared by several visure from
  *         being proposed twice.
  * Step 3: per-file outcome and totals.
+ *
+ * Units and land parcels have the same review (changes, rights, closures);
+ * the handlers take the section ("unita" or "terreni") of the bene. New land
+ * parcels are listed by group of intestati, shown once per group.
  */
 
 const TIPI_DOCUMENTO = [{ value: 'VISURA_CATASTALE', label: 'Visura catastale' }];
@@ -42,6 +47,8 @@ const CAMPO_LABELS = {
   indirizzo: 'Indirizzo',
   piano: 'Piano',
   note_catastali: 'Dati catastali (note)',
+  partita: 'Partita',
+  porzioni: 'Porzioni',
 };
 
 const CAMPI_SOGGETTO_LABELS = {
@@ -53,6 +60,19 @@ const CAMPI_SOGGETTO_LABELS = {
 const TIPI_SUGGERITI = ['Appartamento', 'Ufficio', 'Negozio', 'Magazzino', 'Box', 'Posto auto', 'Cantina', 'Laboratorio'];
 
 const unitLabel = (u) => `foglio ${u.foglio} particella ${u.particella} sub ${u.subalterno || '-'}`;
+
+const terrenoLabel = (t) => `foglio ${t.foglio} particella ${t.particella}${t.denominatore ? `/${t.denominatore}` : ''}`;
+
+const formatEuro = (v) => (v === null || v === undefined ? '—'
+  : Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+
+const qualitaLabel = (t) => [...new Set(t.porzioni.map((p) => `${p.qualita}${p.classe ? ` ${p.classe}` : ''}`))].join(', ');
+
+const porzioniLabel = (porzioni) => (porzioni || [])
+  .map((p) => `${p.porzione ? `${p.porzione} ` : ''}${p.qualita} ${haAreCa(p.superficie_mq)}`)
+  .join('; ');
+
+const dirittoLabel = (d) => `${d.nominativo}: ${TIPO_DIRITTO_LABELS[d.tipo_diritto] || d.tipo_diritto}${quotaLabel(d)}`;
 
 const formatValue = (v) => (v === null || v === undefined || v === '' ? '—' : String(v));
 
@@ -185,6 +205,93 @@ function ChiusureList({ unita, dataVisura, onChange }) {
   );
 }
 
+function TerrenoRiga({ terreno: t }) {
+  return (
+    <>
+      <strong>{t.comune} · {terrenoLabel(t)}</strong> · {qualitaLabel(t)} · {haAreCa(t.superficie_mq)}
+      {' '}· <abbr title="Reddito dominicale">R.D.</abbr> € {formatEuro(t.reddito_dominicale)}
+      {' '}· <abbr title="Reddito agrario">R.A.</abbr> € {formatEuro(t.reddito_agrario)}
+      {t.porzioni.length > 1 ? ` · ${t.porzioni.length} porzioni` : ''}
+    </>
+  );
+}
+
+// New land parcels by group of intestati: the rights are shown, and chosen, once per group.
+function TerreniNuovi({ terreni, onSeleziona, onToggleDiritto }) {
+  const baseId = useId();
+  const gruppi = [];
+  terreni.forEach((t) => {
+    const g = gruppi.find((x) => x.gruppo === t.gruppo);
+    if (g) g.terreni.push(t); else gruppi.push({ gruppo: t.gruppo, terreni: [t] });
+  });
+  const tutti = terreni.every((t) => t.selezionato);
+  return (
+    <section>
+      <div className="visura-section-header">
+        <h3>Terreni da aggiungere ({terreni.length})</h3>
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-label={tutti ? 'Deseleziona tutti i terreni' : 'Seleziona tutti i terreni'}
+          onClick={() => onSeleziona(terreni.map((t) => t.key), !tutti)}
+        >
+          {tutti ? 'Deseleziona tutti' : 'Seleziona tutti'}
+        </Button>
+      </div>
+      {gruppi.map(({ gruppo, terreni: righe }, n) => {
+        const keys = righe.map((t) => t.key);
+        const nessuno = righe.every((t) => !t.selezionato);
+        const titoloId = `${baseId}-gruppo-${gruppo}`;
+        const quanti = righe.length === 1 ? 'del terreno seguente' : `dei ${righe.length} terreni seguenti`;
+        return (
+          <div key={gruppo} className="visura-unit" role="group" aria-labelledby={titoloId}>
+            <p id={titoloId} className="visura-muted visura-gruppo__titolo">
+              {gruppi.length > 1 ? `Terreni con gli stessi intestatari (${n + 1} di ${gruppi.length}) · ` : ''}
+              Intestatari {quanti}
+            </p>
+            {righe[0].diritti.length > 0 && (
+              <div className="visura-gruppo__intestati">
+                <ul className="visura-diritti">
+                  {righe[0].diritti.map((d) => (
+                    <li key={`${d.soggetto_key}-${d.tipo_diritto}`}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={righe.some((t) => t.diritti.some((x) => x.soggetto_key === d.soggetto_key
+                            && x.tipo_diritto === d.tipo_diritto && x.selezionato))}
+                          disabled={nessuno}
+                          onChange={(e) => onToggleDiritto(keys, d, e.target.checked)}
+                        />
+                        {' '}{dirittoLabel(d)}
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <ul className="visura-terreni">
+              {righe.map((t) => (
+                <li key={t.key}>
+                  <label className="visura-row">
+                    <input
+                      type="checkbox"
+                      aria-label={`Seleziona terreno ${t.comune} ${terrenoLabel(t)}`}
+                      checked={t.selezionato}
+                      onChange={(e) => onSeleziona([t.key], e.target.checked)}
+                    />
+                    <span><TerrenoRiga terreno={t} /></span>
+                  </label>
+                  <Avvisi avvisi={t.avvisi} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function Avvisi({ avvisi }) {
   if (!avvisi?.length) return null;
   return (
@@ -212,7 +319,8 @@ const STATO = {
 };
 
 const TOTALI_VUOTI = {
-  unita_create: [], unita_aggiornate: [], soggetti_creati: 0, soggetti_aggiornati: 0,
+  unita_create: [], unita_aggiornate: [], terreni_creati: [], terreni_aggiornati: [],
+  soggetti_creati: 0, soggetti_aggiornati: 0,
   diritti_creati: 0, diritti_chiusi: 0, documenti_allegati: 0,
 };
 
@@ -235,6 +343,8 @@ function sommaRisultati(items) {
     return {
       unita_create: [...tot.unita_create, ...r.unita_create],
       unita_aggiornate: [...tot.unita_aggiornate, ...r.unita_aggiornate],
+      terreni_creati: [...tot.terreni_creati, ...(r.terreni_creati || [])],
+      terreni_aggiornati: [...tot.terreni_aggiornati, ...(r.terreni_aggiornati || [])],
       soggetti_creati: tot.soggetti_creati + r.soggetti_creati,
       soggetti_aggiornati: tot.soggetti_aggiornati + r.soggetti_aggiornati,
       diritti_creati: tot.diritti_creati + r.diritti_creati,
@@ -386,28 +496,36 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
     soggetti: p.soggetti.map((s) => (s.key === key ? { ...s, ...patch } : s)),
   }));
 
-  const updateUnita = (key, update) => setProposta((p) => ({
+  // sezione: "unita" | "terreni"
+  const updateBene = (sezione, key, update) => setProposta((p) => ({
     ...p,
-    unita: p.unita.map((u) => (u.key === key ? update(u) : u)),
+    [sezione]: p[sezione].map((u) => (u.key === key ? update(u) : u)),
   }));
+
+  const updateUnita = (key, update) => updateBene('unita', key, update);
 
   const setUnitaField = (key, patch) => updateUnita(key, (u) => ({ ...u, ...patch }));
 
-  const toggleModifica = (key, idx, selezionato) => updateUnita(key, (u) => ({
+  const setTerreniSelezionati = (keys, selezionato) => setProposta((p) => ({
+    ...p,
+    terreni: p.terreni.map((t) => (keys.includes(t.key) ? { ...t, selezionato } : t)),
+  }));
+
+  const toggleModifica = (sezione, key, idx, selezionato) => updateBene(sezione, key, (u) => ({
     ...u,
     modifiche: u.modifiche.map((m, i) => (i === idx ? { ...m, selezionato } : m)),
   }));
 
   // A closure tied to a new right of the same soggetto follows it; a superseded right chosen as
   // history brings its soggetto (the backend applies the same rules).
-  const toggleDiritto = (key, idx, selezionato) => setProposta((p) => {
-    const d = p.unita.find((u) => u.key === key).diritti[idx];
+  const toggleDiritto = (sezione, key, idx, selezionato) => setProposta((p) => {
+    const d = p[sezione].find((u) => u.key === key).diritti[idx];
     return {
       ...p,
       soggetti: d.superato && selezionato
         ? p.soggetti.map((s) => (s.key === d.soggetto_key && !s.ambiguo ? { ...s, selezionato: true } : s))
         : p.soggetti,
-      unita: p.unita.map((u) => (u.key !== key ? u : {
+      [sezione]: p[sezione].map((u) => (u.key !== key ? u : {
         ...u,
         diritti: u.diritti.map((x, i) => (i === idx ? { ...x, selezionato } : x)),
         chiusure: (u.chiusure || []).map((c) => (
@@ -417,12 +535,23 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
     };
   });
 
-  const setDataFineDiritto = (key, idx, data_fine) => updateUnita(key, (u) => ({
+  // The same right on every new land parcel of a group of intestati.
+  const toggleDirittoGruppo = (keys, diritto, selezionato) => setProposta((p) => ({
+    ...p,
+    terreni: p.terreni.map((t) => (!keys.includes(t.key) ? t : {
+      ...t,
+      diritti: t.diritti.map((x) => (
+        x.soggetto_key === diritto.soggetto_key && x.tipo_diritto === diritto.tipo_diritto ? { ...x, selezionato } : x
+      )),
+    })),
+  }));
+
+  const setDataFineDiritto = (sezione, key, idx, data_fine) => updateBene(sezione, key, (u) => ({
     ...u,
     diritti: u.diritti.map((d, i) => (i === idx ? { ...d, data_fine } : d)),
   }));
 
-  const updateChiusura = (key, idx, patch) => updateUnita(key, (u) => ({
+  const updateChiusura = (sezione, key, idx, patch) => updateBene(sezione, key, (u) => ({
     ...u,
     chiusure: u.chiusure.map((c, i) => (i === idx ? { ...c, ...patch } : c)),
   }));
@@ -470,12 +599,16 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
   const soggettiDaCompletare = proposta?.soggetti.filter((s) => s.azione === 'aggiorna') || [];
   const unitaNuove = proposta?.unita.filter((u) => u.azione === 'crea') || [];
   const unitaDaAggiornare = proposta?.unita.filter((u) => u.azione === 'aggiorna') || [];
+  const terreni = proposta?.terreni || [];
+  const terreniNuovi = terreni.filter((t) => t.azione === 'crea');
+  const terreniDaAggiornare = terreni.filter((t) => t.azione === 'aggiorna');
   const invariati = [
     ...(proposta?.soggetti.filter((s) => s.azione === 'invariato').map((s) => s.nominativo) || []),
     ...(proposta?.unita.filter((u) => u.azione === 'invariato').map((u) => `Immobile ${unitLabel(u)}`) || []),
+    ...terreni.filter((t) => t.azione === 'invariato').map((t) => `Terreno ${terrenoLabel(t)}`),
   ];
   const tipoMancante = unitaNuove.some((u) => u.selezionato && !(u.tipo || '').trim());
-  const dataFineMancante = (proposta?.unita || []).some((u) => u.selezionato && (
+  const dataFineMancante = [...(proposta?.unita || []), ...terreni].some((u) => u.selezionato && (
     (u.chiusure || []).some((c) => c.selezionato && !c.data_fine)
     || u.diritti.some((d) => d.superato && d.selezionato && !d.data_fine)
   ));
@@ -623,13 +756,13 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
                     <DirittiList
                       unita={u}
                       dataVisura={proposta.data_visura}
-                      onToggle={(idx, v) => toggleDiritto(u.key, idx, v)}
-                      onDataFine={(idx, v) => setDataFineDiritto(u.key, idx, v)}
+                      onToggle={(idx, v) => toggleDiritto('unita', u.key, idx, v)}
+                      onDataFine={(idx, v) => setDataFineDiritto('unita', u.key, idx, v)}
                     />
                     <ChiusureList
                       unita={u}
                       dataVisura={proposta.data_visura}
-                      onChange={(idx, patch) => updateChiusura(u.key, idx, patch)}
+                      onChange={(idx, patch) => updateChiusura('unita', u.key, idx, patch)}
                     />
                     <Avvisi avvisi={u.avvisi} />
                   </div>
@@ -663,7 +796,7 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
                                 type="checkbox"
                                 checked={m.selezionato}
                                 disabled={!u.selezionato}
-                                onChange={(e) => toggleModifica(u.key, idx, e.target.checked)}
+                                onChange={(e) => toggleModifica('unita', u.key, idx, e.target.checked)}
                               />
                               {' '}{CAMPO_LABELS[m.campo] || m.campo}:{' '}
                               {m.campo === 'note_catastali' ? 'aggiorna dati catastali da visura' : (
@@ -681,15 +814,78 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
                     <DirittiList
                       unita={u}
                       dataVisura={proposta.data_visura}
-                      onToggle={(idx, v) => toggleDiritto(u.key, idx, v)}
-                      onDataFine={(idx, v) => setDataFineDiritto(u.key, idx, v)}
+                      onToggle={(idx, v) => toggleDiritto('unita', u.key, idx, v)}
+                      onDataFine={(idx, v) => setDataFineDiritto('unita', u.key, idx, v)}
                     />
                     <ChiusureList
                       unita={u}
                       dataVisura={proposta.data_visura}
-                      onChange={(idx, patch) => updateChiusura(u.key, idx, patch)}
+                      onChange={(idx, patch) => updateChiusura('unita', u.key, idx, patch)}
                     />
                     <Avvisi avvisi={u.avvisi} />
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {terreniNuovi.length > 0 && (
+              <TerreniNuovi
+                terreni={terreniNuovi}
+                onSeleziona={setTerreniSelezionati}
+                onToggleDiritto={toggleDirittoGruppo}
+              />
+            )}
+
+            {terreniDaAggiornare.length > 0 && (
+              <section>
+                <h3>Terreni da aggiornare</h3>
+                {terreniDaAggiornare.map((t) => (
+                  <div key={t.key} className="visura-unit" role="group" aria-label={`Terreno ${t.comune} ${terrenoLabel(t)}`}>
+                    <label className="visura-row">
+                      <input
+                        type="checkbox"
+                        aria-label={`Seleziona terreno ${t.comune} ${terrenoLabel(t)}`}
+                        checked={t.selezionato}
+                        onChange={(e) => updateBene('terreni', t.key, (x) => ({ ...x, selezionato: e.target.checked }))}
+                      />
+                      <span><TerrenoRiga terreno={t} /></span>
+                    </label>
+                    {t.modifiche.length > 0 && (
+                      <ul className="visura-modifiche">
+                        {t.modifiche.map((m, idx) => (
+                          <li key={m.campo}>
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={m.selezionato}
+                                disabled={!t.selezionato}
+                                onChange={(e) => toggleModifica('terreni', t.key, idx, e.target.checked)}
+                              />
+                              {' '}{CAMPO_LABELS[m.campo] || m.campo}:{' '}
+                              <span className="visura-old">
+                                {m.campo === 'porzioni' ? porzioniLabel(m.attuale) || '—' : formatValue(m.attuale)}
+                              </span>
+                              {' → '}
+                              <span className="visura-new">
+                                {m.campo === 'porzioni' ? porzioniLabel(m.nuovo) : formatValue(m.nuovo)}
+                              </span>
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <DirittiList
+                      unita={t}
+                      dataVisura={proposta.data_visura}
+                      onToggle={(idx, v) => toggleDiritto('terreni', t.key, idx, v)}
+                      onDataFine={(idx, v) => setDataFineDiritto('terreni', t.key, idx, v)}
+                    />
+                    <ChiusureList
+                      unita={t}
+                      dataVisura={proposta.data_visura}
+                      onChange={(idx, patch) => updateChiusura('terreni', t.key, idx, patch)}
+                    />
+                    <Avvisi avvisi={t.avvisi} />
                   </div>
                 ))}
               </section>
@@ -699,7 +895,7 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
               <details className="visura-invariati">
                 <summary>Già presenti, nessuna modifica ({invariati.length})</summary>
                 <ul>{invariati.map((n) => <li key={n}>{n}</li>)}</ul>
-                <p className="visura-muted">La visura verrà comunque allegata agli immobili che non la hanno già.</p>
+                <p className="visura-muted">La visura verrà comunque allegata ai beni che non la hanno già.</p>
               </details>
             )}
 
@@ -722,6 +918,12 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
               <ul className="visura-result__totali">
                 <li>Immobili creati: {totali.unita_create.length}</li>
                 <li>Immobili aggiornati: {totali.unita_aggiornate.length}</li>
+                {(totali.terreni_creati.length > 0 || totali.terreni_aggiornati.length > 0) && (
+                  <>
+                    <li>Terreni creati: {totali.terreni_creati.length}</li>
+                    <li>Terreni aggiornati: {totali.terreni_aggiornati.length}</li>
+                  </>
+                )}
                 <li>Anagrafiche create: {totali.soggetti_creati}</li>
                 <li>Anagrafiche completate: {totali.soggetti_aggiornati}</li>
                 <li>Diritti aggiunti: {totali.diritti_creati}</li>

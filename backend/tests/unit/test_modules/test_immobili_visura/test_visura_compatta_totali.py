@@ -196,8 +196,9 @@ def test_intestati_letti_meno_dei_dichiarati():
 
 def test_terreni_diversi_dal_totale_solo_avviso():
     visura = parse_testo(_scambia("di catasto terreni 2", "di catasto terreni 5"))
-    assert len(visura.fabbricati) == 2
-    assert visura.warnings == ["La visura dichiara 5 terreni, riconosciuti 2"]
+    assert (len(visura.fabbricati), visura.terreni) == (2, [])
+    assert visura.warnings == ["La visura dichiara 5 terreni, riconosciuti 2",
+                               "I terreni di questa visura non vengono importati"]
 
 
 def test_intestati_dei_terreni_non_bloccano():
@@ -217,14 +218,14 @@ def test_nessun_immobile_e_nessun_totale():
         parse_testo(testo)
 
 
-def test_solo_terreni_errore_chiaro():
+def test_solo_terreni_si_importano():
     inizio = _COMPATTA.index("           Immobile di catasto fabbricati - n.1")
     fine = _COMPATTA.index("             Immobile di catasto terreni - n.3")
     testo = _COMPATTA[:inizio] + _COMPATTA[fine:]
     testo = _scambia("di catasto fabbricati 2, di catasto terreni 2", "di catasto terreni 2", testo)
     testo = _scambia("Totale immobili: 2 Rendita: euro 1.700,50", "Totale immobili: 0", testo)
-    with pytest.raises(VisuraFormatError, match="solo terreni \\(2\\)"):
-        parse_testo(testo)
+    visura = parse_testo(testo)
+    assert (len(visura.fabbricati), [t.particella for t in visura.terreni]) == (0, ["20", "21"])
 
 
 def test_due_colonne_totali_corretti():

@@ -663,16 +663,17 @@ from immobili.services.visura.parser import parse_testo
 COMPATTA = (FIXTURES / "compatta.txt").read_text()
 
 
-def test_compatta_importa_i_fabbricati_e_segnala_i_terreni(pg_session, storage):
+def test_compatta_importa_fabbricati_e_terreni(pg_session, storage):
     seed_tipi_documento(pg_session)
     proposta = build_proposal(pg_session, parse_testo(COMPATTA))
-    assert "2 terreni trovati nella visura: non importati" in proposta.avvisi
-    assert [s.nominativo for s in proposta.soggetti] == ["VERDI Carlo", "VERDI Anna"]
+    assert not any("non importati" in a for a in proposta.avvisi)
+    assert [(t.particella, t.azione) for t in proposta.terreni] == [("20", "crea"), ("21", "crea")]
+    assert [s.nominativo for s in proposta.soggetti] == ["VERDI Carlo", "VERDI Anna", "SOCIETA' AGRICOLA ESEMPIO S.S."]
     d10 = _unita(proposta, "12", "345", None)
     assert d10.categoria_catastale_id is not None
     d10.tipo = "Fabbricato rurale"
     result = apply_proposal(pg_session, proposta, b"%PDF-1.4 prova", "visura.pdf", TENANT)
-    assert len(result.unita_create) == 2
+    assert (len(result.unita_create), len(result.terreni_creati)) == (2, 2)
     unita = pg_session.get(UnitaImmobiliare, result.unita_create[0])
     assert (unita.foglio, unita.particella, unita.subalterno, unita.rendita_catastale) == ("12", "345", None, 1500.0)
     diritti = relazioni_del_bene(pg_session, None, unita.id, solo_correnti=True)["diritti_reali"]

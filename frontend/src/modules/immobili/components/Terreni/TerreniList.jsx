@@ -6,6 +6,7 @@ import { haAreCa } from '../../utils/superficie';
 import { useToast } from '../../../../core/hooks/useToast';
 import { formatApiError } from '../../../../utils/errorHandling';
 import TerrenoForm from './TerrenoForm';
+import CaricaDaDocumentoButton from '../ImportVisura/CaricaDaDocumentoButton';
 import './Terreni.css';
 
 // Mapping tipologia to display label
@@ -170,6 +171,12 @@ function TerreniList() {
           showPagination: true,
           pageSize: 20,
         }}
+        customActions={({ table }) => (
+          <CaricaDaDocumentoButton
+            title="Importa terreni e intestatari da una visura catastale"
+            onImported={() => table.refresh()}
+          />
+        )}
       />
     </div>
   );
