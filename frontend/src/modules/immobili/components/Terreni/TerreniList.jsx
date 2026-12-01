@@ -6,6 +6,9 @@ import { haAreCa } from '../../utils/superficie';
 import { useToast } from '../../../../core/hooks/useToast';
 import { formatApiError } from '../../../../utils/errorHandling';
 import TerrenoForm from './TerrenoForm';
+import ImportVisuraModal from '../ImportVisura/ImportVisuraModal';
+import { renderIcon } from '../../../../components/Navigation/iconRegistry.jsx';
+import '../../../../components/Platform/ImportButton.css';
 import './Terreni.css';
 
 // Mapping tipologia to display label
@@ -122,6 +125,7 @@ function TerreniList() {
   }), [mostraErrore]);
   const [filtroTipologia, setFiltroTipologia] = useState('');
   const [filtroAttivi, setFiltroAttivi] = useState(false);
+  const [showVisuraImport, setShowVisuraImport] = useState(false);
 
   const renderToolbar = useCallback(({ table }) => (
     <div className="terreni-filters">
@@ -170,6 +174,27 @@ function TerreniList() {
           showPagination: true,
           pageSize: 20,
         }}
+        customActions={({ table }) => (
+          <>
+            <button
+              type="button"
+              className="btn-import"
+              onClick={() => setShowVisuraImport(true)}
+              title="Importa terreni e intestatari da una visura catastale"
+            >
+              <span className="btn-import-icon" aria-hidden="true">
+                {renderIcon('upload', { size: 16, className: 'btn-import-icon-svg', fallbackClassName: 'btn-import-icon-svg' })}
+              </span>
+              Carica da documento
+            </button>
+            {showVisuraImport && (
+              <ImportVisuraModal
+                onClose={() => setShowVisuraImport(false)}
+                onImported={() => table.refresh()}
+              />
+            )}
+          </>
+        )}
       />
     </div>
   );

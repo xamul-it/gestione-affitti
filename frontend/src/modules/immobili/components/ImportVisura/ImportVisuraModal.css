@@ -386,3 +386,26 @@
     flex: 1;
   }
 }
+
+/* Land parcels: header with "Seleziona tutti", groups of intestati, compact rows. */
+.visura-import .visura-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.visura-import .visura-gruppo__intestati {
+  padding-bottom: var(--space-2);
+  margin-bottom: var(--space-2);
+  border-bottom: 1px solid var(--gray-300);
+  font-size: var(--font-size-small);
+}
+
+.visura-import .visura-terreni {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--font-size-small);
+}

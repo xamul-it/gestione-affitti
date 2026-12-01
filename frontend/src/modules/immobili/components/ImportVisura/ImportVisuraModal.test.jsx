@@ -291,3 +291,80 @@ describe('ImportVisuraModal: rights to close', () => {
     expect(sent.soggetti[0].selezionato).toBe(true);
   });
 });
+
+const dirittoTerreno = (key, nominativo, tipo) => ({
+  soggetto_key: key, nominativo, tipo_diritto: tipo, quota_numeratore: 1, quota_denominatore: 1,
+  note: '', azione: 'crea', selezionato: true,
+});
+
+const terreno = (key, particella, gruppo, extra = {}) => ({
+  key, azione: 'crea', terreno_id: null, comune: 'Carpi', provincia: 'MO', foglio: '7', particella,
+  denominatore: null, subalterno: null, partita: null, gruppo,
+  porzioni: [{ porzione: null, qualita: 'SEMINATIVO', classe: '3', superficie_mq: 10463, reddito_dominicale: '64.31', reddito_agrario: '54.04' }],
+  superficie_mq: 10463, reddito_dominicale: '64.31', reddito_agrario: '54.04',
+  modifiche: [], chiusure: [], avvisi: [], selezionato: true,
+  diritti: gruppo === 0
+    ? [dirittoTerreno('s0', 'VERDI Carlo', 'USUFRUTTUARIO'), dirittoTerreno('s1', 'VERDI Anna', 'NUDA_PROPRIETA')]
+    : [dirittoTerreno('s2', 'SOCIETA ESEMPIO', 'USUFRUTTUARIO')],
+  ...extra,
+});
+
+const propostaFondo = {
+  ...proposta,
+  soggetti: [],
+  unita: [],
+  terreni: [
+    terreno('t0', '25', 0),
+    terreno('t1', '24', 0),
+    terreno('t2', '68', 1),
+    terreno('t3', '21', 0, {
+      azione: 'aggiorna', terreno_id: 9,
+      modifiche: [{
+        campo: 'porzioni', selezionato: true,
+        attuale: [{ porzione: null, qualita: 'SEMINATIVO', superficie_mq: 9000 }],
+        nuovo: [{ porzione: 'AA', qualita: 'BOSCO CEDUO', superficie_mq: 363 }, { porzione: 'AB', qualita: 'PASCOLO', superficie_mq: 63 }],
+      }],
+      diritti: [],
+    }),
+  ],
+};
+
+describe('ImportVisuraModal — terreni', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('lists new parcels by group of intestati, shown once per group', async () => {
+    visuraImportAPI.preview.mockResolvedValue({ data: propostaFondo });
+    render(<ImportVisuraModal onClose={() => {}} onImported={() => {}} />);
+    await uploadAndAnalyze();
+    expect(await screen.findByText('Terreni da aggiungere (3)')).toBeInTheDocument();
+    expect(screen.getAllByText('VERDI Carlo: Usufrutto 1/1', { exact: false })).toHaveLength(1);
+    expect(screen.getByText(/Carpi · foglio 7 particella 25/)).toBeInTheDocument();
+    expect(screen.getAllByText(/SEMINATIVO 3 · 1 ha 4 a 63 ca · R\.D\. € 64,31 · R\.A\. € 54,04/).length).toBeGreaterThan(0);
+    expect(screen.getByText('Terreni da aggiornare')).toBeInTheDocument();
+    expect(screen.getByText(/AA BOSCO CEDUO 3 a 63 ca; AB PASCOLO/)).toBeInTheDocument();
+  });
+
+  it('"Seleziona tutti" toggles every new parcel and a group right applies to the group', async () => {
+    visuraImportAPI.preview.mockResolvedValue({ data: propostaFondo });
+    visuraImportAPI.apply.mockResolvedValue({ data: { unita_create: [], unita_aggiornate: [], terreni_creati: [1, 2], terreni_aggiornati: [3], soggetti_creati: 0, soggetti_aggiornati: 0, diritti_creati: 2, diritti_chiusi: 0, documenti_allegati: 3 } });
+    render(<ImportVisuraModal onClose={() => {}} onImported={() => {}} />);
+    await uploadAndAnalyze();
+    fireEvent.click(await screen.findByRole('button', { name: 'Deseleziona tutti' }));
+    expect(screen.getByLabelText('Seleziona terreno foglio 7 particella 25')).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Seleziona tutti' }));
+    fireEvent.click(screen.getByLabelText('Seleziona terreno foglio 7 particella 68'));
+    fireEvent.click(screen.getByLabelText(/VERDI Anna: Nuda proprietà/));
+    fireEvent.click(screen.getByRole('button', { name: 'Importa' }));
+    await waitFor(() => expect(visuraImportAPI.apply).toHaveBeenCalled());
+    const inviata = visuraImportAPI.apply.mock.calls[0][1];
+    const per = Object.fromEntries(inviata.terreni.map((t) => [t.particella, t]));
+    expect(per['68'].selezionato).toBe(false);
+    expect(per['25'].diritti.find((d) => d.soggetto_key === 's1').selezionato).toBe(false);
+    expect(per['24'].diritti.find((d) => d.soggetto_key === 's1').selezionato).toBe(false);
+    expect(per['21'].modifiche[0].selezionato).toBe(true);
+    expect(await screen.findByText('Terreni creati: 2')).toBeInTheDocument();
+    expect(screen.getByText('Terreni aggiornati: 1')).toBeInTheDocument();
+  });
+});
