@@ -258,7 +258,7 @@ def _legacy_tipo_codice(db: Session, tipo_documento: str, entity_type: EntityTyp
 
 @router.post("/upload", response_model=DocumentoOut, status_code=status.HTTP_201_CREATED)
 async def upload_documento(
-    files: Optional[List[UploadFile]] = File(None),
+    files: List[UploadFile] = File(default=[]),  # Optional[List] rejects every body on FastAPI 0.104
     file: Optional[UploadFile] = File(None),
     entity_type: EntityType = Form(...),
     entity_id: int = Form(...),
@@ -287,7 +287,7 @@ async def upload_documento(
     tenant = _tenant(tenant_schema)
     if not tenant:
         raise HTTPException(status_code=400, detail="Tenant schema mancante")
-    uploads = [f for f in (files or []) if f is not None] or ([file] if file is not None else [])
+    uploads = [f for f in files if f is not None] or ([file] if file is not None else [])
     if not uploads:
         raise HTTPException(status_code=422, detail="Nessun file caricato")
     if not tipo_codice:
