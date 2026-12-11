@@ -3,6 +3,7 @@ import UnitaImmobiliareForm from './UnitaImmobiliareForm';
 import ImportButton from '../../../../components/Platform/ImportButton';
 import { renderIcon } from '../../../../components/Navigation/iconRegistry.jsx';
 import CaricaDaDocumentoButton from '../ImportVisura/CaricaDaDocumentoButton';
+import { datiCatastali } from '../../utils/datiCatastali';
 import './UnitaImmobiliari.css';
 
 const unitaTableConfig = {
@@ -33,8 +34,8 @@ const unitaTableConfig = {
     { field: 'tipo', label: 'Tipo', sortable: true, filterable: true },
     {
       field: 'categoria_catastale.codice',
-      label: 'Categoria Catastale',
-      render: (value) => value || '-',
+      label: 'Dati catastali',
+      render: (_value, row) => datiCatastali(row),
     },
     { field: 'indirizzo', label: 'Indirizzo', sortable: true, filterable: true },
     { field: 'citta', label: 'Citta', sortable: true, filterable: true },
