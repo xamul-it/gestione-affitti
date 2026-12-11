@@ -69,6 +69,7 @@ _DIRITTO = re.compile(r"^Diritto di:\s*(.*)$")
 _DERIVA = re.compile(r"deriva dall'atto\s*(\d+)")
 # "1. Atto del ...", "2. RICONGIUNGIMENTO ...": the numbered deeds of the right-hand column.
 _ATTO_N = re.compile(r"(?:^|\s)(\d{1,2})\.\s+(?=[A-Z])")
+_CORR_CODICE = re.compile(r"\(\s*(\w{4})\s*\)")  # "(F205 )" in some visure
 _ANNOTAZIONI = re.compile(r"^Annotazioni:\s*(.*)$")
 # Left-column labels that open a section of the unit: each has its own causali on the right.
 _SEZIONE = re.compile(r"^(Dati identificativi|Indirizzo|Dati di classamento|Classamento:|Dati di superficie|"
@@ -293,7 +294,17 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
             mode = "terreni_corr"
             continue
         if mode == "terreni_corr":
-            if _COMUNE_NOME.match(line) or _COMUNE_CODICE.match(line) or _IDENT.match(line):
+            codice = _CORR_CODICE.search(line) if (_COMUNE_NOME.match(line) or line.startswith("(")) else None
+            ident = _IDENT.match(line)
+            if codice:
+                current["corr_codice"] = codice.group(1)
+                continue
+            if ident:
+                current.setdefault("particelle", []).append(
+                    (current.get("corr_codice") or current.get("codice", ""), ident.group("foglio"),
+                     ident.group("particella")))
+                continue
+            if _COMUNE_NOME.match(line):
                 continue
             mode = "unit"
         if current.pop("codice_a_capo", False):
@@ -389,6 +400,7 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
             intestati=intestati,
             annotazione_testo=annotazione,
             annotazione_ruralita=classifica_ruralita(annotazione),
+            particelle_terreni=u.get("particelle", []),
         ))
 
     errori = [

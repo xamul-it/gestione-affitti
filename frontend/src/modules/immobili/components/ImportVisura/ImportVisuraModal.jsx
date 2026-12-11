@@ -306,6 +306,38 @@ function TerreniNuovi({ terreni, onSeleziona, onToggleDiritto }) {
   );
 }
 
+// FABBRICATO_SU_PARTICELLA: created only with its unit and, for a parcel of this visura, with it.
+function Collegamenti({ proposta, onToggle }) {
+  const unita = Object.fromEntries(proposta.unita.map((u) => [u.key, u]));
+  const terreni = Object.fromEntries((proposta.terreni || []).map((t) => [t.key, t]));
+  return (
+    <section>
+      <h3>Fabbricati sulle particelle</h3>
+      <ul className="visura-modifiche">
+        {proposta.collegamenti.map((c) => {
+          const u = unita[c.unita_key];
+          const nuovo = c.terreno_key ? terreni[c.terreno_key] : null;
+          const attivo = u.selezionato && (!c.terreno_key || Boolean(nuovo?.selezionato));
+          return (
+            <li key={c.key}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={c.selezionato && attivo}
+                  disabled={!attivo}
+                  onChange={(e) => onToggle(c.key, e.target.checked)}
+                />
+                {' '}Fabbricato {unitLabel(u)} sulla particella {c.foglio}/{c.particella}
+                {nuovo ? ' (terreno da aggiungere)' : ''}
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function Avvisi({ avvisi }) {
   if (!avvisi?.length) return null;
   return (
@@ -335,7 +367,7 @@ const STATO = {
 const TOTALI_VUOTI = {
   unita_create: [], unita_aggiornate: [], terreni_creati: [], terreni_aggiornati: [],
   soggetti_creati: 0, soggetti_aggiornati: 0,
-  diritti_creati: 0, diritti_chiusi: 0, documenti_allegati: 0,
+  diritti_creati: 0, diritti_chiusi: 0, collegamenti_creati: 0, documenti_allegati: 0,
 };
 
 let nextItemId = 0;
@@ -363,6 +395,7 @@ function sommaRisultati(items) {
       soggetti_aggiornati: tot.soggetti_aggiornati + r.soggetti_aggiornati,
       diritti_creati: tot.diritti_creati + r.diritti_creati,
       diritti_chiusi: tot.diritti_chiusi + (r.diritti_chiusi || 0),
+      collegamenti_creati: tot.collegamenti_creati + (r.collegamenti_creati || 0),
       documenti_allegati: tot.documenti_allegati + r.documenti_allegati,
     };
   }, TOTALI_VUOTI);
@@ -530,6 +563,11 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
     ...u,
     ruralita,
     modifiche: u.modifiche.map((m) => (m.campo === 'ruralita' ? { ...m, nuovo: ruralita } : m)),
+  }));
+
+  const toggleCollegamento = (key, selezionato) => setProposta((p) => ({
+    ...p,
+    collegamenti: p.collegamenti.map((c) => (c.key === key ? { ...c, selezionato } : c)),
   }));
 
   const toggleModifica = (sezione, key, idx, selezionato) => updateBene(sezione, key, (u) => ({
@@ -929,6 +967,8 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
               </section>
             )}
 
+            {proposta.collegamenti?.length > 0 && <Collegamenti proposta={proposta} onToggle={toggleCollegamento} />}
+
             {invariati.length > 0 && (
               <details className="visura-invariati">
                 <summary>Già presenti, nessuna modifica ({invariati.length})</summary>
@@ -966,6 +1006,9 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
                 <li>Anagrafiche completate: {totali.soggetti_aggiornati}</li>
                 <li>Diritti aggiunti: {totali.diritti_creati}</li>
                 <li>Diritti chiusi: {totali.diritti_chiusi}</li>
+                {totali.collegamenti_creati > 0 && (
+                  <li>Fabbricati collegati alle particelle: {totali.collegamenti_creati}</li>
+                )}
                 <li>Visure allegate: {totali.documenti_allegati}</li>
               </ul>
             )}

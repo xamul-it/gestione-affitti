@@ -203,7 +203,9 @@ def _nuove_porzioni(t: TerrenoProposta) -> List[TerrenoPorzione]:
 
 def scrivi_terreni(db: Session, proposta: VisuraProposta, esistenti: Dict[str, Terreno], generator, service,
                    soggetto_ids: Dict[str, int], tenant_schema: str, user_id: Optional[int], pdf_bytes: bytes,
-                   filename: str, saved_files: List[str], result: ImportResult) -> None:
+                   filename: str, saved_files: List[str], result: ImportResult) -> Dict[str, int]:
+    """Writes the selected parcels; returns their ids by proposal key."""
+    ids: Dict[str, int] = {}
     for t in proposta.terreni:
         if not t.selezionato:
             continue
@@ -247,3 +249,5 @@ def scrivi_terreni(db: Session, proposta: VisuraProposta, esistenti: Dict[str, T
             result.terreni_aggiornati.append(terreno.id)
         if t.azione == "crea":
             visura_documento(db, service, terreno.id, proposta, pdf_bytes, filename, saved_files, result)
+        ids[t.key] = terreno.id
+    return ids

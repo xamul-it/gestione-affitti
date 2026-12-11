@@ -53,6 +53,7 @@ _INDIRIZZO = re.compile(r"^\s*Indirizzo\s{2,}(?P<ind>\S.*?)\s*$")
 _PIANO = re.compile(r"\s+piano:\s*(?P<piano>[^;]+?)\s*(?=;|\s+interno:|$)", re.IGNORECASE)
 _INTERNO = re.compile(r"\s+interno:\s*(?P<interno>[^;]+?)\s*(?=;|$)", re.IGNORECASE)
 _ANNOTAZIONI = re.compile(r"^\s*Annotazioni\s{2,}(?P<testo>\S.*?)\s*$")
+_MAPPALE = re.compile(r"Codice Comune (\w{4}) - Sezione\s*\S*\s*- Foglio (\S+) - Particella (\S+)")
 _INTESTATO = re.compile(r"^\s*INTESTAT[OI]\b")
 _CATASTO_TERRENI = re.compile(r"^\s*Catasto Terreni\s+Foglio:", re.M)
 _END_INTEST = re.compile(r"^\s*(DATI DERIVANTI DA|Mappali|Unità immobiliari n\.|Visura telematica)")
@@ -172,6 +173,9 @@ def parse_immobile(text: str) -> VisuraParsed:
     if not intestati:
         warnings.append("Nessun intestato trovato nella visura")
 
+    # "Mappali Terreni Correlati" of the single unit.
+    mappali = text.split("Mappali Terreni Correlati", 1)[1] if "Mappali Terreni Correlati" in text else ""
+    particelle = [m.groups() for m in _MAPPALE.finditer(mappali.split("Unità immobiliari n.", 1)[0])]
     fabbricati = [
         FabbricatoParsed(
             comune=comune,
@@ -195,6 +199,7 @@ def parse_immobile(text: str) -> VisuraParsed:
             intestati=list(intestati),
             annotazione_testo=u.get("annotazione"),
             annotazione_ruralita=classifica_ruralita(u.get("annotazione")),
+            particelle_terreni=list(particelle),
         )
         for u in units
     ]

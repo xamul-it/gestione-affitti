@@ -276,6 +276,19 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   senza selezione; con una visura più vecchia la modifica è deselezionata. Il
   client può solo scegliere fra i valori ammessi quando il server ne propone
   uno.
+- **Fabbricato su particella** (4c-3, `visura_import_collegamenti.py`): le
+  "Particelle corrispondenti al catasto terreni" di un'unità (analitica in
+  entrambe le impaginazioni, per immobile; "Mappali Terreni Correlati" nella
+  tabellare; la sintetica non le ha) diventano una riga "Fabbricati sulle
+  particelle" (`collegamenti` della proposta): collegamento
+  `FABBRICATO_SU_PARTICELLA` terreno → unità, senza data d'inizio, se il
+  terreno è a sistema o creato dalla stessa visura; segue la selezione
+  dell'unità e del terreno nuovo. Nessun terreno inventato: particella
+  assente (es. ente urbano) → avviso "Particella F/P (ente urbano o non
+  importata) non presente", dato solo se la visura contiene terreni (per un
+  appartamento di città la particella è sempre un ente urbano). Collegamento
+  già aperto → nulla. Senza `terreno.view` niente proposta; con un'unità già a
+  sistema serve `immobile.edit`.
 - Proposta di modifiche da confermare: anagrafiche da aggiungere, unità da
   aggiungere o aggiornare (campo per campo), diritti da aggiungere.
 - **Tipo delle unità nuove** (obbligatorio, testo libero con suggerimenti):

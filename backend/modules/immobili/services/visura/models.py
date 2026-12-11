@@ -64,6 +64,9 @@ class FabbricatoParsed:
     # The cadastral annotations of the unit as written, and the rurality they state (text.classifica_ruralita).
     annotazione_testo: Optional[str] = None
     annotazione_ruralita: Optional[Literal["ACCERTATA", "RICHIESTA", "RESPINTA"]] = None
+    # "Particelle corrispondenti al catasto terreni": (comune code, foglio, particella) of the parcels
+    # the building stands on; empty in the layouts that do not give them (sintetica).
+    particelle_terreni: List[Tuple[str, str, str]] = field(default_factory=list)
 
 
 @dataclass

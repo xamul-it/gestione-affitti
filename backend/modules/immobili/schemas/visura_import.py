@@ -146,6 +146,18 @@ class TerrenoProposta(BaseModel):
     selezionato: bool = True
 
 
+class CollegamentoProposta(BaseModel):
+    """FABBRICATO_SU_PARTICELLA from the "Particelle corrispondenti" of a unit: the parcel is on file
+    (terreno_id) or created by this import (terreno_key). Created only with the unit and the parcel."""
+    key: str
+    unita_key: str
+    terreno_id: Optional[int] = None
+    terreno_key: Optional[str] = None
+    foglio: str
+    particella: str
+    selezionato: bool = True
+
+
 class VisuraProposta(BaseModel):
     upload_token: Optional[str] = None
     formato: FormatoVisura
@@ -154,6 +166,7 @@ class VisuraProposta(BaseModel):
     soggetti: List[SoggettoProposta]
     unita: List[UnitaProposta]
     terreni: List[TerrenoProposta] = []
+    collegamenti: List[CollegamentoProposta] = []
     tipi_suggeriti: List[str] = []
     avvisi: List[str] = []
 
@@ -172,4 +185,5 @@ class VisuraImportResult(BaseModel):
     terreni_aggiornati: List[int] = []
     diritti_creati: int
     diritti_chiusi: int = 0
+    collegamenti_creati: int = 0
     documenti_allegati: int

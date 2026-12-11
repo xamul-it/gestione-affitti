@@ -51,6 +51,7 @@ class ImportResult:
     terreni_aggiornati: List[int] = field(default_factory=list)
     diritti_creati: int = 0
     diritti_chiusi: int = 0
+    collegamenti_creati: int = 0
     documenti_allegati: int = 0
 
 

@@ -56,6 +56,12 @@ from .visura_import_comune import (  # noqa: F401  (re-exported: routes, lettura
     valida_diritti,
     visura_documento,
 )
+from .visura_import_collegamenti import (
+    collegamenti_da_scrivere,
+    proponi_collegamenti,
+    scegli_collegamenti,
+    scrivi_collegamenti,
+)
 from .visura_import_terreni import _label as _label_terreno
 from .visura_import_terreni import carica_terreni, e_ente_urbano, proponi_terreni, scegli_terreni, scrivi_terreni, valida_terreni
 
@@ -202,7 +208,8 @@ def build_proposal(db: Session, visura: VisuraParsed, includi_terreni: bool = Tr
                 avvisi_globali.append(f"Particella {_label_terreno(t)}: ente urbano, non creata come terreno")
         visura = dataclasses.replace(visura, terreni=[t for t in visura.terreni if not e_ente_urbano(t)])
     soggetti, soggetti_by_key = build_soggetti(db, visura, avvisi_globali)
-    indice = IndiceBeni([*_existing_units(db), *(carica_terreni(db) if visura.terreni else [])])
+    con_particelle = includi_terreni and any(f.particelle_terreni for f in visura.fabbricati)
+    indice = IndiceBeni([*_existing_units(db), *(carica_terreni(db) if visura.terreni or con_particelle else [])])
     categorie = {c.codice: c.id for c in db.query(CategoriaCatastale).all()}
 
     abbinate = []
@@ -303,6 +310,10 @@ def build_proposal(db: Session, visura: VisuraParsed, includi_terreni: bool = Tr
 
     terreni = proponi_terreni(db, visura, indice, soggetti, soggetti_by_key, avvisi_globali) if visura.terreni else []
     deseleziona_soggetti_superati(soggetti, [*unita, *terreni])
+    collegamenti = proponi_collegamenti(
+        db, visura.fabbricati, unita, terreni, indice,
+        avvisa_assenti=bool(visura.terreni_count or visura.terreni_presenti or visura.terreni),
+    ) if con_particelle else []
 
     return VisuraProposta(
         formato=visura.formato,
@@ -311,6 +322,7 @@ def build_proposal(db: Session, visura: VisuraParsed, includi_terreni: bool = Tr
         soggetti=soggetti,
         unita=unita,
         terreni=terreni,
+        collegamenti=collegamenti,
         tipi_suggeriti=tipi_suggeriti(db, [u.tipo for u in unita if u.tipo]),
         avvisi=avvisi_globali,
     )
@@ -354,6 +366,7 @@ def merge_client_choices(server: VisuraProposta, client: VisuraProposta) -> Visu
                     raise VisuraImportError(f"{campo.capitalize()} troppo lungo per l'unità {_label(u)}")
                 setattr(u, campo, value or None if campo != "indirizzo" else value or "")
     scegli_terreni(server, client)
+    scegli_collegamenti(server, client)
     seleziona_soggetti_dei_superati(server, [*server.unita, *server.terreni])
     return server
 
@@ -388,6 +401,9 @@ def permessi_necessari(proposta: VisuraProposta) -> set:
                 permessi.add(f"{prefisso}.create")
             elif scrive_il_bene(b):
                 permessi.add(f"{prefisso}.edit")
+    unita = {u.key: u for u in proposta.unita}
+    if any(unita[c.unita_key].azione != "crea" for c in collegamenti_da_scrivere(proposta)):
+        permessi.add("immobile.edit")  # a link to a unit on file, as from its page
     return permessi
 
 
@@ -436,6 +452,7 @@ def apply_proposal(
         soggetto_ids = scrivi_soggetti(db, proposta, result)
         generator = CodiceGeneratorService(db)
         service = DocumentoService(db, tenant_schema, user_id)
+        unita_ids: Dict[str, int] = {}
 
         for u in proposta.unita:
             if not u.selezionato:
@@ -481,14 +498,16 @@ def apply_proposal(
                     changed = True
                 if changed:
                     result.unita_aggiornate.append(unit.id)
+            unita_ids[u.key] = unit.id
             scritti = scrivi_diritti(db, tenant_schema, user_id, unit.id, u, soggetto_ids, result)
             if scritti and u.azione != "crea" and unit.id not in result.unita_aggiornate:
                 result.unita_aggiornate.append(unit.id)
             if u.azione == "crea":
                 visura_documento(db, service, unit.id, proposta, pdf_bytes, filename, saved_files, result)
 
-        scrivi_terreni(db, proposta, existing_terreni, generator, service, soggetto_ids, tenant_schema, user_id,
-                       pdf_bytes, filename, saved_files, result)
+        terreni_ids = scrivi_terreni(db, proposta, existing_terreni, generator, service, soggetto_ids,
+                                     tenant_schema, user_id, pdf_bytes, filename, saved_files, result)
+        scrivi_collegamenti(db, proposta, unita_ids, terreni_ids, result)
         db.commit()
     except Exception as exc:
         db.rollback()

@@ -61,6 +61,8 @@ def _righe_campo(nome: str, valore: str) -> List[str]:
     if nome == "Dati identificativi":
         # Only the first cut: the section, when present, stays with its foglio.
         return re.split(_TAGLI[nome], valore, maxsplit=1)
+    if nome == "Particelle corrispondenti al catasto terreni":
+        return [nome, *re.split(r"\s+(?=Foglio |Comune di )", valore)] if valore else []
     if nome == "Annotazioni":
         return [f"Annotazioni: {valore}"] if valore else []
     if nome in _TAGLI:
@@ -69,7 +71,7 @@ def _righe_campo(nome: str, valore: str) -> List[str]:
         if coda:
             righe[-1:] = [coda.group(1), f"Annotazioni: {coda.group(2)}"]
         return righe
-    return []  # cadastral counterpart, partita: not imported
+    return []  # partita: not imported
 
 
 def _righe_intestato(voce: str) -> List[str]:

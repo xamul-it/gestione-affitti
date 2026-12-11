@@ -411,4 +411,27 @@ describe('ImportVisuraModal — terreni', () => {
     expect(sent.unita[1].ruralita).toBe('STRUMENTALE');
     expect(sent.unita[1].modifiche[0]).toMatchObject({ nuovo: 'STRUMENTALE', selezionato: true });
   });
+  it('a building on a parcel follows its unit and its new parcel', async () => {
+    const conCollegamento = {
+      ...propostaFondo,
+      unita: [{ ...proposta.unita[0], foglio: '7', particella: '154', subalterno: null, categoria: 'D/10', tipo: 'Fabbricato rurale', diritti: [] }],
+      collegamenti: [{ key: 'c0', unita_key: 'u0', terreno_id: null, terreno_key: 't0', foglio: '7', particella: '25', selezionato: true }],
+    };
+    visuraImportAPI.preview.mockResolvedValue({ data: conCollegamento });
+    visuraImportAPI.apply.mockResolvedValue({ data: { unita_create: [1], unita_aggiornate: [], terreni_creati: [2], terreni_aggiornati: [], soggetti_creati: 0, soggetti_aggiornati: 0, diritti_creati: 0, diritti_chiusi: 0, collegamenti_creati: 1, documenti_allegati: 2 } });
+    render(<ImportVisuraModal onClose={() => {}} onImported={() => {}} />);
+    await uploadAndAnalyze();
+    expect(await screen.findByText('Fabbricati sulle particelle')).toBeInTheDocument();
+    const collega = screen.getByRole('checkbox', { name: /fabbricato foglio 7 particella 154 sub - sulla particella 7\/25/i });
+    expect(collega).toBeChecked();
+    fireEvent.click(screen.getByLabelText('Seleziona terreno Carpi foglio 7 particella 25'));
+    expect(collega).not.toBeChecked();
+    expect(collega).toBeDisabled();
+    fireEvent.click(screen.getByLabelText('Seleziona terreno Carpi foglio 7 particella 25'));
+    expect(collega).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: /^importa$/i }));
+    await waitFor(() => expect(visuraImportAPI.apply).toHaveBeenCalled());
+    expect(visuraImportAPI.apply.mock.calls[0][1].collegamenti[0].selezionato).toBe(true);
+    expect(await screen.findByText('Fabbricati collegati alle particelle: 1')).toBeInTheDocument();
+  });
 });

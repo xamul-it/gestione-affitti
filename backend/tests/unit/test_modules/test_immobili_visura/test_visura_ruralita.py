@@ -118,3 +118,36 @@ def test_tabellare_riga_annotazioni():
     (u,) = parse_testo(testo).fabbricati
     assert u.annotazione_testo == "ruralita' accertata (D.M. 701/94)"
     assert u.annotazione_ruralita == "ACCERTATA"
+
+
+# --- Task 8: "Particelle corrispondenti al catasto terreni" -------------------
+
+def test_particelle_corrispondenti_compatta():
+    visura = parse_testo(_testo("compatta.txt"))
+    assert _unita(visura, "345", None).particelle_terreni == [("B819", "12", "999")]
+    assert _unita(visura, "345", "4").particelle_terreni == []
+
+
+def test_particelle_corrispondenti_compatta_piu_particelle_a_capo():
+    testo = _scambia(_testo("compatta.txt"), "(B819) (MO) Foglio 12 Particella 999\n",
+                     "(B819) (MO) Foglio 12 Particella 999\n  Foglio 12 Particella 1000\n")
+    assert _unita(parse_testo(testo), "345", None).particelle_terreni == [("B819", "12", "999"), ("B819", "12", "1000")]
+
+
+def test_particelle_corrispondenti_due_colonne():
+    visura = parse_testo(_testo("analitica.pdf"))
+    assert _unita(visura, "666", "19").particelle_terreni == [("A944", "99", "666")]
+
+
+def test_particelle_corrispondenti_codice_con_spazio():
+    (u,) = parse_testo(_testo("immobile_attuale.pdf")).fabbricati
+    assert u.particelle_terreni == [("F205", "393", "457")]
+
+
+def test_particelle_corrispondenti_tabellare():
+    (u,) = parse_testo(_testo("immobile_tabellare.pdf")).fabbricati
+    assert u.particelle_terreni == [("F205", "481", "60")]
+
+
+def test_sintetica_senza_particelle_corrispondenti():
+    assert all(f.particelle_terreni == [] for f in parse_testo(_testo("sintetica.pdf")).fabbricati)
