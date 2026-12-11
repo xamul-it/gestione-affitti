@@ -45,15 +45,31 @@ def is_compatta(text: str) -> bool:
     return "Causali di aggiornamento" not in text and bool(_ETICHETTA_E_VALORE.search(text))
 
 
+# The end of the last datum of a field: the text after it is an annotation without a label
+# ("Categoria D/10a) RICHIESTA RURALITA' CON DOMANDA ...").
+_FINE_DATO = {
+    "Dati di classamento": re.compile(
+        r"^(Categoria [A-F]/\d{1,2}\w?\)?(?:, Classe \w+)?(?:, Consistenza \d+(?:,\d+)? (?:vani|m2|m²|mq))?)\s+(\S.*)$"
+    ),
+    "Dati di superficie": re.compile(r"^(Totale escluse aree scoperte\s*\w?\)?: \d+(?:,\d+)? (?:m2|m²|mq))\s+(\S.*)$"),
+}
+
+
 def _righe_campo(nome: str, valore: str) -> List[str]:
     if nome == "Indirizzo":
         return ["Indirizzo", valore] if valore else []
     if nome == "Dati identificativi":
         # Only the first cut: the section, when present, stays with its foglio.
         return re.split(_TAGLI[nome], valore, maxsplit=1)
+    if nome == "Annotazioni":
+        return [f"Annotazioni: {valore}"] if valore else []
     if nome in _TAGLI:
-        return re.split(_TAGLI[nome], valore)
-    return []  # cadastral counterpart, partita, annotations: not imported
+        righe = re.split(_TAGLI[nome], valore)
+        coda = _FINE_DATO.get(nome) and _FINE_DATO[nome].match(righe[-1])
+        if coda:
+            righe[-1:] = [coda.group(1), f"Annotazioni: {coda.group(2)}"]
+        return righe
+    return []  # cadastral counterpart, partita: not imported
 
 
 def _righe_intestato(voce: str) -> List[str]:

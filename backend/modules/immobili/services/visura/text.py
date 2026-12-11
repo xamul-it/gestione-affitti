@@ -56,6 +56,39 @@ def leggi_atto(testo: Optional[str]) -> Tuple[Optional[date], Optional[str]]:
         return None, testo
 
 
+_RURALITA = re.compile(r"ruralit[aà]", re.IGNORECASE)
+
+
+def menziona_ruralita(testo: Optional[str]) -> bool:
+    return bool(testo and _RURALITA.search(testo))
+
+
+def classifica_ruralita(testo: Optional[str]) -> Optional[str]:
+    """What a cadastral annotation states about rurality (Circ. AdE 7/E 2022, DM 26/7/2012):
+    ACCERTATA, RESPINTA, RICHIESTA (a request only: no assessment yet), None when it says nothing
+    recognisable (see menziona_ruralita for an unrecognised mention)."""
+    if not menziona_ruralita(testo):
+        return None
+    t = re.sub(r"\s+", " ", testo.lower().replace("à", "a").replace("`", "'"))
+    if "respint" in t:
+        return "RESPINTA"
+    if re.search(r"ruralita'? accertata", t):
+        return "ACCERTATA"
+    if re.search(r"richiesta (?:di )?ruralita", t) or "dichiarata sussistenza" in t:
+        return "RICHIESTA"
+    return None
+
+
+def unisci_annotazioni(testi) -> Optional[str]:
+    """Annotations of a unit as one text: whitespace collapsed, leading dash dropped, repeats removed."""
+    visti = []
+    for testo in testi:
+        testo = re.sub(r"\s+", " ", testo or "").strip().lstrip("-").strip()
+        if testo and testo not in visti:
+            visti.append(testo)
+    return "; ".join(visti) or None
+
+
 def testo_derivanti(lines: list, i: int, etichetta: str = "DATI DERIVANTI DA") -> str:
     """Text of a "DATI DERIVANTI DA" row (sintetica, tabellare) with its indented continuation lines."""
     parti = [lines[i].strip()[len(etichetta):].strip()]

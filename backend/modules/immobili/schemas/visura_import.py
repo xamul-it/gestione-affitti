@@ -96,6 +96,9 @@ class UnitaProposta(BaseModel):
     categoria_catastale_id: Optional[int] = None
     categoria: str
     note_catastali: str
+    # Rurality from a "ruralità accertata" annotation (ABITATIVA/STRUMENTALE, the user can switch it):
+    # for a new unit it is written at creation, for one on file through the "ruralita" modifica.
+    ruralita: Optional[str] = None
     modifiche: List[CampoModifica] = []
     diritti: List[DirittoProposta] = []
     chiusure: List[ChiusuraProposta] = []

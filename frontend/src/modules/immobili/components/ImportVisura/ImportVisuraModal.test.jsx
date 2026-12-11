@@ -379,4 +379,36 @@ describe('ImportVisuraModal — terreni', () => {
     expect(await screen.findByText('Terreni creati: 2')).toBeInTheDocument();
     expect(screen.getByText('Terreni aggiornati: 1')).toBeInTheDocument();
   });
+  it('a rurality from the visura can be switched, on a new unit and on one on file', async () => {
+    const conRuralita = {
+      ...proposta,
+      unita: [
+        { ...proposta.unita[0], categoria: 'A/3', ruralita: 'ABITATIVA' },
+        {
+          ...proposta.unita[1], azione: 'aggiorna', ruralita: 'ABITATIVA',
+          modifiche: [{ campo: 'ruralita', attuale: 'STRUMENTALE', nuovo: 'ABITATIVA', selezionato: false }],
+        },
+      ],
+    };
+    visuraImportAPI.preview.mockResolvedValue({ data: conRuralita });
+    visuraImportAPI.apply.mockResolvedValue({
+      data: { soggetti_creati: 0, soggetti_aggiornati: 0, unita_create: [1], unita_aggiornate: [7], diritti_creati: 0, documenti_allegati: 1 },
+    });
+    render(<ImportVisuraModal onClose={() => {}} onImported={() => {}} />);
+    await uploadAndAnalyze();
+    const nuova = await screen.findByLabelText(/ruralità foglio 99 particella 666 sub 30/i);
+    expect(nuova).toHaveValue('ABITATIVA');
+    fireEvent.change(nuova, { target: { value: 'STRUMENTALE' } });
+    expect(screen.getByText('Strumentale', { selector: '.visura-old' })).toBeInTheDocument();
+    const esistente = screen.getByLabelText(/ruralità foglio 99 particella 666 sub 19/i);
+    fireEvent.change(esistente, { target: { value: 'STRUMENTALE' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /annotazione di ruralità/i }));
+    fireEvent.change(screen.getByLabelText(/tipo immobile foglio 99 particella 666 sub 30/i), { target: { value: 'Casa' } });
+    fireEvent.click(screen.getByRole('button', { name: /^importa$/i }));
+    await waitFor(() => expect(visuraImportAPI.apply).toHaveBeenCalled());
+    const [, sent] = visuraImportAPI.apply.mock.calls[0];
+    expect(sent.unita[0].ruralita).toBe('STRUMENTALE');
+    expect(sent.unita[1].ruralita).toBe('STRUMENTALE');
+    expect(sent.unita[1].modifiche[0]).toMatchObject({ nuovo: 'STRUMENTALE', selezionato: true });
+  });
 });

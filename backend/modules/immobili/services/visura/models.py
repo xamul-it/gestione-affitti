@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from enum import Enum
-from typing import List, Optional, Tuple
+from typing import List, Literal, Optional, Tuple
 
 from immobili.models.tipo_diritto import TipoDiritto
 
@@ -61,6 +61,9 @@ class FabbricatoParsed:
     indirizzo: Optional[str]
     piano: Optional[str]
     intestati: List[IntestatoParsed] = field(default_factory=list)
+    # The cadastral annotations of the unit as written, and the rurality they state (text.classifica_ruralita).
+    annotazione_testo: Optional[str] = None
+    annotazione_ruralita: Optional[Literal["ACCERTATA", "RICHIESTA", "RESPINTA"]] = None
 
 
 @dataclass

@@ -15,14 +15,17 @@ from typing import Dict, List, Optional
 
 from .models import FabbricatoParsed, FormatoVisura, VisuraFormatError, VisuraParsed
 from .text import (
+    TESTATA_PAGINA,
     assegna_atto,
     build_intestato,
+    classifica_ruralita,
     normalize_categoria,
     parse_it_date,
     parse_it_decimal,
     split_indirizzo,
     split_lines,
     testo_derivanti,
+    unisci_annotazioni,
 )
 from .totali import totali_tabellare
 
@@ -47,6 +50,7 @@ _TOT_SUP = re.compile(r"Totale:\s*(\d+(?:,\d+)?)\s*m")
 _ESCL_SUP = re.compile(r"scoperte\*+:\s*(\d+(?:,\d+)?)\s*m")
 _NATO = re.compile(r"^(?P<nome>.*?)\s+nat[oa]\s+a\s+(?P<luogo>.+?)\s+il\s+(?P<data>\d{2}/\d{2}/\d{4})")
 _CF = re.compile(r"\b([A-Z0-9]{16}|\d{11})\*?(?=\s|$)")
+_ANNOTAZIONE = re.compile(r"^Immobile\s+(\d+):\s+Annotazione:\s*(.*)$")
 _DIRITTO = re.compile(r"\(\d+\)\s+(.+?)\s*$")
 
 
@@ -95,6 +99,16 @@ def _find_indirizzo(lines, row, lower, ind_col):
         if _STREET.match(seg) or re.search(r"\sPiano\s", seg):
             return split_indirizzo(seg)
     return None, None
+
+
+def leggi_annotazione(lines: List[str], i: int, m: "re.Match") -> str:
+    """An "Immobile N: Annotazione:" row with its indented continuation lines."""
+    testo = [m.group(2)]
+    for riga in lines[i + 1:]:
+        if not riga.startswith(" " * 20) or not riga.strip() or TESTATA_PAGINA.match(riga.strip()):
+            break
+        testo.append(riga.strip())
+    return " ".join(testo)
 
 
 def _parse_intestato_line(line: str):
@@ -162,6 +176,10 @@ def parse_sintetica(text: str) -> VisuraParsed:
             cols = _header_columns(lines, i)
             mode = "table"
             continue
+        am = _ANNOTAZIONE.match(line)
+        if am and current_block is not None:
+            current_block.setdefault("annotazioni", {})[int(am.group(1))] = leggi_annotazione(lines, i, am)
+            continue
         im = _INTEST.search(line)
         if im:
             mode = "intest"
@@ -208,6 +226,7 @@ def parse_sintetica(text: str) -> VisuraParsed:
         tot_m = _TOT_SUP.search(window_text)
         escl_m = _ESCL_SUP.search(window_text)
         rendita_m = _RENDITA.search(line)
+        annotazione = unisci_annotazioni([block.get("annotazioni", {}).get(int(_ROW_START.match(line).group(1)))])
 
         cons = cls.group("cons") if cls else None
         unit = cls.group("unit") if cls else None
@@ -239,6 +258,8 @@ def parse_sintetica(text: str) -> VisuraParsed:
             rendita=parse_it_decimal(rendita_m.group(1)) if rendita_m else None,
             indirizzo=indirizzo,
             piano=piano,
+            annotazione_testo=annotazione,
+            annotazione_ruralita=classifica_ruralita(annotazione),
         ))
 
     fabbricati: List[FabbricatoParsed] = []

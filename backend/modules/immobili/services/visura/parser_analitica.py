@@ -26,11 +26,13 @@ from .text import (
     TESTATA_PAGINA,
     assegna_atto,
     build_intestato,
+    classifica_ruralita,
     normalize_categoria,
     parse_it_date,
     parse_it_decimal,
     split_indirizzo,
     split_lines,
+    unisci_annotazioni,
 )
 from .totali import NON_IMPORTATI, totali_analitica, totali_terreni
 
@@ -67,6 +69,10 @@ _DIRITTO = re.compile(r"^Diritto di:\s*(.*)$")
 _DERIVA = re.compile(r"deriva dall'atto\s*(\d+)")
 # "1. Atto del ...", "2. RICONGIUNGIMENTO ...": the numbered deeds of the right-hand column.
 _ATTO_N = re.compile(r"(?:^|\s)(\d{1,2})\.\s+(?=[A-Z])")
+_ANNOTAZIONI = re.compile(r"^Annotazioni:\s*(.*)$")
+# Left-column labels that open a section of the unit: each has its own causali on the right.
+_SEZIONE = re.compile(r"^(Dati identificativi|Indirizzo|Dati di classamento|Classamento:|Dati di superficie|"
+                      r"Particelle corrispondenti|Informazioni riportate|Ultimo atto|Annotazioni:)")
 _END_INTEST = re.compile(r"^(Totale Parziale|Totale generale|Immobile di catasto|Catasto Fabbricati|Visura telematica)")
 
 
@@ -125,6 +131,16 @@ def _atti(testi: List[str]) -> Dict[int, str]:
     }
 
 
+def _annotazioni_a_destra(segmenti: List[List[str]]) -> List[str]:
+    """Annotations in the right-hand column: from "Annotazioni:" to the end of its section."""
+    out = []
+    for segmento in segmenti:
+        m = re.search(r"\bAnnotazioni:\s*(.*)$", " ".join(t for t in segmento if t))
+        if m:
+            out.append(m.group(1))
+    return out
+
+
 def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
     numero_m = re.search(r"Numero Pratica:\s*(\S+)", text)
     data_m = re.search(r"Data:\s*(\d{2}/\d{2}/\d{4})", text)
@@ -153,6 +169,10 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
     expect_unit_n = None
 
     for idx, line in enumerate(lines):
+        if current is not None and mode != "intest" and raw_lines is not None:
+            if _SEZIONE.match(line):
+                current.setdefault("destra", []).append([])
+            current.setdefault("destra", [[]])[-1].append(_right(raw_lines[idx], None))
         if mode == "intest" and raw_lines is not None:
             raw = raw_lines[idx]
             if atti_col is None and _ENTRY.match(line):
@@ -161,6 +181,8 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
             atti_testi.setdefault(id(intest_list), []).append(_right(raw, atti_col))
         if not line:
             in_diritto = False
+            if current is not None:
+                current.pop("annotazione_aperta", None)
             continue
 
         hdr = _UNIT_HDR.match(line)
@@ -247,6 +269,17 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
         if current is None:
             continue
 
+        m = _ANNOTAZIONI.match(line)
+        if m:
+            current.setdefault("annotazioni", []).append(m.group(1))
+            # The compact layout gives the annotation already joined on one line.
+            current["annotazione_aperta"] = not compatta
+            continue
+        if current.get("annotazione_aperta"):
+            if not (_SEZIONE.match(line) or line == "Indirizzo"):
+                current["annotazioni"][-1] += " " + line
+                continue
+            current.pop("annotazione_aperta")
         if mode == "indirizzo":
             current["indirizzo"], current["piano"] = split_indirizzo(line)
             mode = "unit"
@@ -327,6 +360,7 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
         if "foglio" not in u or "categoria" not in u:
             warnings.append(f"Immobile n.{n} non interpretabile: dati identificativi o classamento mancanti")
             continue
+        annotazione = unisci_annotazioni([*u.get("annotazioni", []), *_annotazioni_a_destra(u.get("destra", []))])
         intestati: List[IntestatoParsed] = []
         for start, end, lst, _ in intestati_ranges:
             if start <= n <= end:
@@ -353,6 +387,8 @@ def parse_analitica(text: str, per_immobile: bool = False) -> VisuraParsed:
             indirizzo=u.get("indirizzo"),
             piano=u.get("piano"),
             intestati=intestati,
+            annotazione_testo=annotazione,
+            annotazione_ruralita=classifica_ruralita(annotazione),
         ))
 
     errori = [

@@ -28,12 +28,13 @@ from app.core.file_storage import file_storage
 from app.core.platform_services.documento_service import DocumentoService
 
 from ..models import Bene, CategoriaCatastale, TipoImmobileCategoriaMap, UnitaImmobiliare
+from ..schemas.immobili import RURALITA
 from ..schemas.visura_import import CampoModifica, UnitaProposta, VisuraProposta
 from .codice_generator_service import CodiceGeneratorService
 from .tipo_immobile_default import TIPO_PER_CATEGORIA, tipi_suggeriti
 from .variazioni_catastali import registra_variazioni
 from .visura.models import FabbricatoParsed, VisuraParsed
-from .visura.text import strip_zeros
+from .visura.text import menziona_ruralita, strip_zeros
 from .visura_import_comune import (  # noqa: F401  (re-exported: routes, lettura_documenti, tests)
     STALE_MSG,
     ImportResult,
@@ -89,6 +90,8 @@ def note_block(f: FabbricatoParsed, numero: str, data_visura) -> str:
         zona.append(f"Sezione urbana {f.sezione_urbana}")
     if zona:
         righe.append(", ".join(zona))
+    if f.annotazione_testo:
+        righe.append(f"Annotazioni: {f.annotazione_testo}")
     righe.append("--- fine dati catastali ---")
     return "\n".join(righe)
 
@@ -132,6 +135,45 @@ def _default_tipo(db: Session, categoria: str, categoria_id: Optional[int]) -> O
     if categoria in APPARTAMENTO_CATEGORIE:
         return "Appartamento"
     return DEFAULT_TIPO_BY_CATEGORIA.get(categoria) or TIPO_PER_CATEGORIA.get(categoria)
+
+
+def proponi_ruralita(f: FabbricatoParsed, existing: Optional[UnitaImmobiliare], avvisi: List[str]):
+    """(value for a new unit, modifica for one on file) from the rurality annotation (plan 2026-12-01,
+    Task 7). Only "ruralità accertata" gives a value; a request does not prove the requirement. A D/10 is
+    rural by category: no field, a warning only when rurality was refused or not understood. A value on
+    file that the visura would change is proposed deselected."""
+    stato, testo = f.annotazione_ruralita, f.annotazione_testo
+    if not menziona_ruralita(testo):
+        return None, None
+    d10 = f.categoria == "D/10"
+    attuale = existing.ruralita if existing is not None else None
+    if stato == "ACCERTATA":
+        if d10:
+            return None, None
+        valore = "ABITATIVA" if f.categoria.startswith("A/") and f.categoria != "A/10" else "STRUMENTALE"
+        if existing is None:
+            return valore, None
+        if attuale == valore:
+            return None, None
+        return valore, CampoModifica(campo="ruralita", attuale=attuale, nuovo=valore, selezionato=attuale is None)
+    if stato == "RICHIESTA":
+        if not d10:
+            avvisi.append(f"Annotazione catastale «{testo}»: la richiesta di ruralità non prova il requisito, "
+                          "annotazione di ruralità non registrata")
+        return None, None
+    if stato == "RESPINTA":
+        if d10:
+            avvisi.append(f"Annotazione catastale «{testo}»: ruralità respinta, classamento D/10 da verificare")
+            return None, None
+        if attuale is None:
+            avvisi.append(f"Annotazione catastale «{testo}»: ruralità respinta")
+            return None, None
+        avvisi.append(f"Annotazione catastale «{testo}»: ruralità respinta, valuta se togliere "
+                      "l'annotazione di ruralità registrata")
+        return None, CampoModifica(campo="ruralita", attuale=attuale, nuovo=None, selezionato=False)
+    avvisi.append(f"Annotazione catastale «{testo}»: ruralità non riconosciuta, annotazione di ruralità "
+                  "non registrata")
+    return None, None
 
 
 def _existing_units(db: Session) -> List[UnitaImmobiliare]:
@@ -197,6 +239,7 @@ def build_proposal(db: Session, visura: VisuraParsed, includi_terreni: bool = Tr
         }
         modifiche: List[CampoModifica] = []
         piu_recente = piu_recente_di(stato, existing.id if existing is not None else None, visura)
+        ruralita, modifica_ruralita = proponi_ruralita(f, existing, avvisi)
         if existing is not None:
             for campo, nuovo in nuovi.items():
                 attuale = getattr(existing, campo)
@@ -205,6 +248,8 @@ def build_proposal(db: Session, visura: VisuraParsed, includi_terreni: bool = Tr
             attuale_block = extract_note_block(existing.note)
             if _block_body(attuale_block) != _block_body(block):
                 modifiche.append(CampoModifica(campo="note_catastali", attuale=attuale_block, nuovo=block))
+            if modifica_ruralita is not None:
+                modifiche.append(modifica_ruralita)
             if piu_recente is not None and modifiche:
                 # Importing an older visura (e.g. for history) must not revert newer data by default.
                 for m in modifiche:
@@ -247,6 +292,7 @@ def build_proposal(db: Session, visura: VisuraParsed, includi_terreni: bool = Tr
             categoria_catastale_id=categoria_id,
             categoria=f.categoria,
             note_catastali=block,
+            ruralita=ruralita,
             modifiche=modifiche,
             diritti=diritti,
             chiusure=chiusure,
@@ -272,7 +318,7 @@ def build_proposal(db: Session, visura: VisuraParsed, includi_terreni: bool = Tr
 
 # --- apply ------------------------------------------------------------------
 
-UPDATABLE_FIELDS = {"categoria_catastale_id", "rendita_catastale", "superficie_mq", "indirizzo", "piano"}
+UPDATABLE_FIELDS = {"categoria_catastale_id", "rendita_catastale", "superficie_mq", "indirizzo", "piano", "ruralita"}
 EDITABLE_MAX_LEN = {"tipo": 50, "indirizzo": 255, "piano": 20}
 
 
@@ -299,6 +345,7 @@ def merge_client_choices(server: VisuraProposta, client: VisuraProposta) -> Visu
                 (u.azione, u.unita_id, u.data_visura_piu_recente):
             raise VisuraImportError(STALE_MSG)
         scegli_bene(u, c)
+        _scegli_ruralita(u, c)
         if u.azione == "crea":
             for campo, max_len in EDITABLE_MAX_LEN.items():
                 value = getattr(c, campo)
@@ -309,6 +356,20 @@ def merge_client_choices(server: VisuraProposta, client: VisuraProposta) -> Visu
     scegli_terreni(server, client)
     seleziona_soggetti_dei_superati(server, [*server.unita, *server.terreni])
     return server
+
+
+def _scegli_ruralita(server: UnitaProposta, client: UnitaProposta) -> None:
+    """The user may switch a proposed rurality (ABITATIVA/STRUMENTALE) or clear it; never add one the
+    visura does not give."""
+    if server.ruralita is None:
+        return
+    if client.ruralita is not None and client.ruralita not in RURALITA:
+        raise VisuraImportError(f"Annotazione di ruralità non valida per l'unità {_label(server)}")
+    server.ruralita = client.ruralita
+    for m in server.modifiche:
+        if m.campo == "ruralita":
+            m.nuovo = client.ruralita
+            m.selezionato = m.selezionato and client.ruralita is not None
 
 
 # Reading and confirming an import: anagrafiche, documents, and the data of the beni already on file.
@@ -398,6 +459,7 @@ def apply_proposal(
                     particella=u.particella,
                     subalterno=u.subalterno,
                     categoria_catastale_id=u.categoria_catastale_id,
+                    ruralita=u.ruralita,
                     note=u.note_catastali,
                 )
                 db.add(unit)

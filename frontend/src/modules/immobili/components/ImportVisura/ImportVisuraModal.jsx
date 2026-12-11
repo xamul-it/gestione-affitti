@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../../../../core/components/common/ConfirmDialog'
 import { LoadingSpinner } from '../../../../core/components/common/LoadingSpinner';
 import { Badge, Button, FormField } from '../../../../components/UI';
 import { haAreCa } from '../../utils/superficie';
+import { RURALITA } from '../../utils/ruralita';
 import './ImportVisuraModal.css';
 
 /**
@@ -49,6 +50,7 @@ const CAMPO_LABELS = {
   note_catastali: 'Dati catastali (note)',
   partita: 'Partita',
   porzioni: 'Porzioni',
+  ruralita: 'Annotazione di ruralità',
 };
 
 const CAMPI_SOGGETTO_LABELS = {
@@ -90,6 +92,17 @@ const ieri = () => {
 const minData = (a, b) => (a && b ? (a < b ? a : b) : a || b);
 
 const quotaLabel = (x) => (x.quota_numeratore != null ? ` ${x.quota_numeratore}/${x.quota_denominatore}` : '');
+
+const ruralitaLabel = (v) => (v ? RURALITA[v] || v : '—');
+
+// Proposed only from "ruralità accertata": the user picks abitativa or strumentale.
+function RuralitaSelect({ unita, value, onChange }) {
+  return (
+    <select aria-label={`Ruralità ${unitLabel(unita)}`} value={value} onChange={(e) => onChange(e.target.value)}>
+      {Object.entries(RURALITA).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+    </select>
+  );
+}
 
 const MOTIVI_CHIUSURA = { assente: 'non più indicato nella visura', quota_cambiata: 'quota cambiata' };
 
@@ -512,6 +525,13 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
     terreni: p.terreni.map((t) => (keys.includes(t.key) ? { ...t, selezionato } : t)),
   }));
 
+  // The rurality of a unit on file travels in its modifica too: both change together.
+  const setRuralita = (key, ruralita) => updateUnita(key, (u) => ({
+    ...u,
+    ruralita,
+    modifiche: u.modifiche.map((m) => (m.campo === 'ruralita' ? { ...m, nuovo: ruralita } : m)),
+  }));
+
   const toggleModifica = (sezione, key, idx, selezionato) => updateBene(sezione, key, (u) => ({
     ...u,
     modifiche: u.modifiche.map((m, i) => (i === idx ? { ...m, selezionato } : m)),
@@ -752,6 +772,12 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
                             onChange={(e) => setUnitaField(u.key, { piano: e.target.value })}
                           />
                         </label>
+                        {u.ruralita && (
+                          <label className="visura-field visura-field--small">
+                            Annotazione di ruralità
+                            <RuralitaSelect unita={u} value={u.ruralita} onChange={(v) => setRuralita(u.key, v)} />
+                          </label>
+                        )}
                       </div>
                     )}
                     <DirittiList
@@ -800,7 +826,15 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
                                 onChange={(e) => toggleModifica('unita', u.key, idx, e.target.checked)}
                               />
                               {' '}{CAMPO_LABELS[m.campo] || m.campo}:{' '}
-                              {m.campo === 'note_catastali' ? 'aggiorna dati catastali da visura' : (
+                              {m.campo === 'note_catastali' && 'aggiorna dati catastali da visura'}
+                              {m.campo === 'ruralita' && (
+                                <>
+                                  <span className="visura-old">{ruralitaLabel(m.attuale)}</span>
+                                  {' → '}
+                                  {m.nuovo == null && <span className="visura-new">{ruralitaLabel(m.nuovo)}</span>}
+                                </>
+                              )}
+                              {m.campo !== 'note_catastali' && m.campo !== 'ruralita' && (
                                 <>
                                   <span className="visura-old">{formatValue(m.attuale)}</span>
                                   {' → '}
@@ -808,6 +842,9 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
                                 </>
                               )}
                             </label>
+                            {m.campo === 'ruralita' && m.nuovo != null && (
+                              <RuralitaSelect unita={u} value={m.nuovo} onChange={(v) => setRuralita(u.key, v)} />
+                            )}
                           </li>
                         ))}
                       </ul>
