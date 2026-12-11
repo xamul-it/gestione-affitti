@@ -396,13 +396,15 @@ describe('ImportVisuraModal — terreni', () => {
     });
     render(<ImportVisuraModal onClose={() => {}} onImported={() => {}} />);
     await uploadAndAnalyze();
-    const nuova = await screen.findByLabelText(/ruralità foglio 99 particella 666 sub 30/i);
+    const nuova = await screen.findByLabelText(/annotazione di ruralità foglio 99 particella 666 sub 30/i);
     expect(nuova).toHaveValue('ABITATIVA');
     fireEvent.change(nuova, { target: { value: 'STRUMENTALE' } });
     expect(screen.getByText('Strumentale', { selector: '.visura-old' })).toBeInTheDocument();
-    const esistente = screen.getByLabelText(/ruralità foglio 99 particella 666 sub 19/i);
+    const esistente = screen.getByLabelText(/annotazione di ruralità foglio 99 particella 666 sub 19/i);
+    expect(esistente).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: /^annotazione di ruralità:/i }));
+    expect(esistente).toBeEnabled();
     fireEvent.change(esistente, { target: { value: 'STRUMENTALE' } });
-    fireEvent.click(screen.getByRole('checkbox', { name: /annotazione di ruralità/i }));
     fireEvent.change(screen.getByLabelText(/tipo immobile foglio 99 particella 666 sub 30/i), { target: { value: 'Casa' } });
     fireEvent.click(screen.getByRole('button', { name: /^importa$/i }));
     await waitFor(() => expect(visuraImportAPI.apply).toHaveBeenCalled());
@@ -422,7 +424,7 @@ describe('ImportVisuraModal — terreni', () => {
     render(<ImportVisuraModal onClose={() => {}} onImported={() => {}} />);
     await uploadAndAnalyze();
     expect(await screen.findByText('Fabbricati sulle particelle')).toBeInTheDocument();
-    const collega = screen.getByRole('checkbox', { name: /fabbricato foglio 7 particella 154 sub - sulla particella 7\/25/i });
+    const collega = screen.getByRole('checkbox', { name: /collega «foglio 7 particella 154 sub -» alla particella 7\/25/i });
     expect(collega).toBeChecked();
     fireEvent.click(screen.getByLabelText('Seleziona terreno Carpi foglio 7 particella 25'));
     expect(collega).not.toBeChecked();

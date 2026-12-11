@@ -268,7 +268,7 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   accertata" → si propone `ruralita` (`ABITATIVA` per il gruppo A tranne
   A/10, altrimenti `STRUMENTALE`, modificabile nella revisione); "richiesta
   ruralità…" o "dichiarata sussistenza… con domanda" → nessun valore, avviso
-  "non prova il requisito"; "…respinta" → se l'unità ha `ruralita` si propone
+  "è solo una richiesta, non un riconoscimento"; "…respinta" → se l'unità ha `ruralita` si propone
   di svuotarla, deselezionato, con avviso; altro testo con "ruralità" →
   avviso col testo. Su una **D/10** (rurale per categoria) nessun campo: la
   richiesta resta solo nelle note, la respinta dà l'avviso "classamento D/10
@@ -284,8 +284,8 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   `FABBRICATO_SU_PARTICELLA` terreno → unità, senza data d'inizio, se il
   terreno è a sistema o creato dalla stessa visura; segue la selezione
   dell'unità e del terreno nuovo. Nessun terreno inventato: particella
-  assente (es. ente urbano) → avviso "Particella F/P (ente urbano o non
-  importata) non presente", dato solo se la visura contiene terreni (per un
+  assente (es. ente urbano) → avviso "Particella F/P non trovata tra i
+  terreni (ente urbano o non importata)", dato solo se la visura contiene terreni (per un
   appartamento di città la particella è sempre un ente urbano). Collegamento
   già aperto → nulla. Senza `terreno.view` niente proposta; con un'unità già a
   sistema serve `immobile.edit`.

@@ -164,8 +164,8 @@ def proponi_ruralita(f: FabbricatoParsed, existing: Optional[UnitaImmobiliare], 
         return valore, CampoModifica(campo="ruralita", attuale=attuale, nuovo=valore, selezionato=attuale is None)
     if stato == "RICHIESTA":
         if not d10:
-            avvisi.append(f"Annotazione catastale «{testo}»: la richiesta di ruralità non prova il requisito, "
-                          "annotazione di ruralità non registrata")
+            avvisi.append(f"Annotazione catastale «{testo}»: indica solo una richiesta di ruralità, "
+                          "non un riconoscimento: la ruralità non viene registrata")
         return None, None
     if stato == "RESPINTA":
         if d10:
@@ -177,8 +177,8 @@ def proponi_ruralita(f: FabbricatoParsed, existing: Optional[UnitaImmobiliare], 
         avvisi.append(f"Annotazione catastale «{testo}»: ruralità respinta, valuta se togliere "
                       "l'annotazione di ruralità registrata")
         return None, CampoModifica(campo="ruralita", attuale=attuale, nuovo=None, selezionato=False)
-    avvisi.append(f"Annotazione catastale «{testo}»: ruralità non riconosciuta, annotazione di ruralità "
-                  "non registrata")
+    avvisi.append(f"Annotazione catastale «{testo}»: testo sulla ruralità non riconosciuto, "
+                  "la ruralità non viene registrata")
     return None, None
 
 

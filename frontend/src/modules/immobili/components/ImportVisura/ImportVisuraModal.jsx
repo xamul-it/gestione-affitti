@@ -96,9 +96,15 @@ const quotaLabel = (x) => (x.quota_numeratore != null ? ` ${x.quota_numeratore}/
 const ruralitaLabel = (v) => (v ? RURALITA[v] || v : '—');
 
 // Proposed only from "ruralità accertata": the user picks abitativa or strumentale.
-function RuralitaSelect({ unita, value, onChange }) {
+function RuralitaSelect({ unita, value, onChange, disabled = false }) {
   return (
-    <select aria-label={`Ruralità ${unitLabel(unita)}`} value={value} onChange={(e) => onChange(e.target.value)}>
+    <select
+      className="visura-select"
+      aria-label={`Annotazione di ruralità ${unitLabel(unita)}`}
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value)}
+    >
       {Object.entries(RURALITA).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
     </select>
   );
@@ -313,6 +319,7 @@ function Collegamenti({ proposta, onToggle }) {
   return (
     <section>
       <h3>Fabbricati sulle particelle</h3>
+      <p className="visura-muted">Collega ogni fabbricato al terreno su cui sorge, come indicato nella visura.</p>
       <ul className="visura-modifiche">
         {proposta.collegamenti.map((c) => {
           const u = unita[c.unita_key];
@@ -327,9 +334,14 @@ function Collegamenti({ proposta, onToggle }) {
                   disabled={!attivo}
                   onChange={(e) => onToggle(c.key, e.target.checked)}
                 />
-                {' '}Fabbricato {unitLabel(u)} sulla particella {c.foglio}/{c.particella}
-                {nuovo ? ' (terreno da aggiungere)' : ''}
+                {' '}Collega «{unitLabel(u)}» alla particella {c.foglio}/{c.particella}
+                {nuovo ? ' (terreno da aggiungere)' : ' (terreno già presente)'}
               </label>
+              {!attivo && (
+                <span className="visura-muted">
+                  {' '}— seleziona prima {u.selezionato ? 'il terreno' : 'l\'immobile'}
+                </span>
+              )}
             </li>
           );
         })}
@@ -881,7 +893,12 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
                               )}
                             </label>
                             {m.campo === 'ruralita' && m.nuovo != null && (
-                              <RuralitaSelect unita={u} value={m.nuovo} onChange={(v) => setRuralita(u.key, v)} />
+                              <RuralitaSelect
+                                unita={u}
+                                value={m.nuovo}
+                                disabled={!u.selezionato || !m.selezionato}
+                                onChange={(v) => setRuralita(u.key, v)}
+                              />
                             )}
                           </li>
                         ))}

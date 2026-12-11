@@ -151,3 +151,11 @@ def test_particelle_corrispondenti_tabellare():
 
 def test_sintetica_senza_particelle_corrispondenti():
     assert all(f.particelle_terreni == [] for f in parse_testo(_testo("sintetica.pdf")).fabbricati)
+
+
+def test_compatta_annotazione_dopo_rendita_o_solo_totale():
+    from immobili.services.visura.impaginazione_compatta import _righe_campo
+    assert _righe_campo("Dati di classamento", "Categoria A/3b), Classe 1, Rendita: Euro 500,00 RURALITA' ACCERTATA") == [
+        "Categoria A/3b), Classe 1", "Rendita: Euro 500,00", "Annotazioni: RURALITA' ACCERTATA"]
+    assert _righe_campo("Dati di superficie", "Totale: 90 m2 RURALITA' ACCERTATA") == [
+        "Totale: 90 m2", "Annotazioni: RURALITA' ACCERTATA"]

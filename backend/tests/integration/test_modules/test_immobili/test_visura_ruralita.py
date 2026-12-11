@@ -186,13 +186,13 @@ def test_richiesta_nessun_valore_e_avviso(pg_session):
     u = _proposta(pg_session, annotazione=RICHIESTA)
     assert u.ruralita is None
     (avviso,) = _avvisi_ruralita(u)
-    assert RICHIESTA in avviso and "non prova il requisito" in avviso
+    assert RICHIESTA in avviso and "solo una richiesta" in avviso
 
 
 def test_dichiarata_sussistenza_come_richiesta(pg_session):
     testo = "Dichiarata sussistenza del requisito di ruralità con domanda prot. 5 del 2012"
     (avviso,) = _avvisi_ruralita(_proposta(pg_session, annotazione=testo))
-    assert "non prova il requisito" in avviso
+    assert "solo una richiesta" in avviso
 
 
 def test_richiesta_su_d10_solo_nelle_note(pg_session):

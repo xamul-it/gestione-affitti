@@ -84,7 +84,7 @@ def _collegamenti(db):
 
 
 def _avvisi_particella(proposta):
-    return [a for u in proposta.unita for a in u.avvisi if "non presente" in a]
+    return [a for u in proposta.unita for a in u.avvisi if "non trovata" in a]
 
 
 def test_particella_creata_nella_stessa_visura(pg_session):
@@ -116,7 +116,8 @@ def test_particella_assente_avviso_senza_inventare(pg_session):
     proposta = build_proposal(pg_session, _fondo())
     assert proposta.collegamenti == []
     assert _avvisi_particella(proposta) == [
-        "Particella 7/154 (ente urbano o non importata) non presente: fabbricato su particella non proposto"]
+        "Particella 7/154 non trovata tra i terreni (ente urbano o non importata): il fabbricato non viene "
+        "collegato alla particella"]
     _importa(pg_session, _fondo())
     assert pg_session.query(Terreno).filter(Terreno.particella == "154").count() == 0
 
@@ -186,3 +187,9 @@ def test_formato_senza_particelle_nessuna_proposta(pg_session):
 def test_visura_senza_terreni_nessun_avviso(pg_session):
     proposta = build_proposal(pg_session, parse_visura((FIXTURES / "analitica.pdf").read_bytes()))
     assert proposta.collegamenti == [] and _avvisi_particella(proposta) == []
+
+
+def test_stessa_particella_ripetuta_un_solo_collegamento(pg_session):
+    visura = _fondo("25", "0025")
+    assert len(build_proposal(pg_session, visura).collegamenti) == 1
+    assert _importa(pg_session, visura).collegamenti_creati == 1

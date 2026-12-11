@@ -43,24 +43,29 @@ def proponi_collegamenti(db: Session, fabbricati: List[FabbricatoParsed], unita:
     """`unita` in the order of `fabbricati`; `indice` must hold the land parcels on file."""
     per_key = {t.key: t for t in terreni}
     out: List[CollegamentoProposta] = []
+    proposti = set()  # (unit, parcel): a parcel listed twice, or as "25" and "0025", gives one link
     for f, u in zip(fabbricati, unita):
         for codice, foglio, particella in f.particelle_terreni:
             esistenti = indice.trova("TERRENO", codice, [f.comune, u.citta], None, foglio, particella, None, None)
             nuovi = _terreno_nuovo(terreni, codice, foglio, particella)
             etichetta = f"{strip_zeros(foglio)}/{strip_zeros(particella)}"
             if len(esistenti) + len(nuovi) > 1:
-                u.avvisi.append(f"Particella {etichetta}: più terreni corrispondenti, fabbricato su particella "
-                                "non proposto")
+                u.avvisi.append(f"Particella {etichetta}: più terreni corrispondenti, il fabbricato non viene "
+                                "collegato alla particella")
                 continue
             if not esistenti and not nuovi:
                 if avvisa_assenti:
-                    u.avvisi.append(f"Particella {etichetta} (ente urbano o non importata) non presente: "
-                                    "fabbricato su particella non proposto")
+                    u.avvisi.append(f"Particella {etichetta} non trovata tra i terreni (ente urbano o non "
+                                    "importata): il fabbricato non viene collegato alla particella")
                 continue
             terreno_id = esistenti[0].id if esistenti else None
             if terreno_id is not None and _gia_collegati(db, terreno_id, u.unita_id):
                 continue
             terreno_key = nuovi[0].key if nuovi else None
+            coppia = (u.unita_id or u.key, terreno_id or terreno_key)
+            if coppia in proposti:
+                continue
+            proposti.add(coppia)
             out.append(CollegamentoProposta(
                 key=f"c{len(out)}", unita_key=u.key, terreno_id=terreno_id, terreno_key=terreno_key,
                 foglio=foglio, particella=particella,

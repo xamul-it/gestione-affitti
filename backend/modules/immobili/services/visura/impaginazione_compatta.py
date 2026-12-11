@@ -49,9 +49,12 @@ def is_compatta(text: str) -> bool:
 # ("Categoria D/10a) RICHIESTA RURALITA' CON DOMANDA ...").
 _FINE_DATO = {
     "Dati di classamento": re.compile(
-        r"^(Categoria [A-F]/\d{1,2}\w?\)?(?:, Classe \w+)?(?:, Consistenza \d+(?:,\d+)? (?:vani|m2|m²|mq))?)\s+(\S.*)$"
+        r"^(Categoria [A-F]/\d{1,2}\w?\)?(?:, Classe \w+)?(?:, Consistenza \d+(?:,\d+)? (?:vani|m2|m²|mq))?"
+        r"|Rendita: (?:Euro|Lire) [\d.]+(?:,\d{2})?)\s+(\S.*)$"
     ),
-    "Dati di superficie": re.compile(r"^(Totale escluse aree scoperte\s*\w?\)?: \d+(?:,\d+)? (?:m2|m²|mq))\s+(\S.*)$"),
+    "Dati di superficie": re.compile(
+        r"^((?:Totale escluse aree scoperte\s*\w?\)?|Totale): \d+(?:,\d+)? (?:m2|m²|mq))\s+(\S.*)$"
+    ),
 }
 
 
@@ -67,7 +70,7 @@ def _righe_campo(nome: str, valore: str) -> List[str]:
         return [f"Annotazioni: {valore}"] if valore else []
     if nome in _TAGLI:
         righe = re.split(_TAGLI[nome], valore)
-        coda = _FINE_DATO.get(nome) and _FINE_DATO[nome].match(righe[-1])
+        coda = nome in _FINE_DATO and _FINE_DATO[nome].match(righe[-1])
         if coda:
             righe[-1:] = [coda.group(1), f"Annotazioni: {coda.group(2)}"]
         return righe
