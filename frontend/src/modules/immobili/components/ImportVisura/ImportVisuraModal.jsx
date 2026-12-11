@@ -57,6 +57,7 @@ const CAMPI_SOGGETTO_LABELS = {
   luogo_nascita: 'luogo di nascita',
 };
 
+// Fallback when the proposal carries no suggestions (the server adds the types already in use).
 const TIPI_SUGGERITI = ['Appartamento', 'Ufficio', 'Negozio', 'Magazzino', 'Box', 'Posto auto', 'Cantina', 'Laboratorio'];
 
 const unitLabel = (u) => `foglio ${u.foglio} particella ${u.particella} sub ${u.subalterno || '-'}`;
@@ -768,7 +769,7 @@ function ImportVisuraModal({ onClose, onImported, initialFiles = [], embedded = 
                   </div>
                 ))}
                 <datalist id="visura-tipi">
-                  {TIPI_SUGGERITI.map((t) => <option key={t} value={t} />)}
+                  {(proposta.tipi_suggeriti?.length ? proposta.tipi_suggeriti : TIPI_SUGGERITI).map((t) => <option key={t} value={t} />)}
                 </datalist>
               </section>
             )}

@@ -30,6 +30,7 @@ from app.core.platform_services.documento_service import DocumentoService
 from ..models import Bene, CategoriaCatastale, TipoImmobileCategoriaMap, UnitaImmobiliare
 from ..schemas.visura_import import CampoModifica, UnitaProposta, VisuraProposta
 from .codice_generator_service import CodiceGeneratorService
+from .tipo_immobile_default import TIPO_PER_CATEGORIA, tipi_suggeriti
 from .variazioni_catastali import registra_variazioni
 from .visura.models import FabbricatoParsed, VisuraParsed
 from .visura.text import strip_zeros
@@ -130,7 +131,7 @@ def _default_tipo(db: Session, categoria: str, categoria_id: Optional[int]) -> O
             return mapping.tipo_immobile.capitalize()
     if categoria in APPARTAMENTO_CATEGORIE:
         return "Appartamento"
-    return DEFAULT_TIPO_BY_CATEGORIA.get(categoria)
+    return DEFAULT_TIPO_BY_CATEGORIA.get(categoria) or TIPO_PER_CATEGORIA.get(categoria)
 
 
 def _existing_units(db: Session) -> List[UnitaImmobiliare]:
@@ -264,6 +265,7 @@ def build_proposal(db: Session, visura: VisuraParsed, includi_terreni: bool = Tr
         soggetti=soggetti,
         unita=unita,
         terreni=terreni,
+        tipi_suggeriti=tipi_suggeriti(db, [u.tipo for u in unita if u.tipo]),
         avvisi=avvisi_globali,
     )
 

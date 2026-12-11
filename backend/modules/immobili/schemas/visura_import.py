@@ -151,6 +151,7 @@ class VisuraProposta(BaseModel):
     soggetti: List[SoggettoProposta]
     unita: List[UnitaProposta]
     terreni: List[TerrenoProposta] = []
+    tipi_suggeriti: List[str] = []
     avvisi: List[str] = []
 
 

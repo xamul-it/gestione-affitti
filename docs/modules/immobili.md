@@ -260,6 +260,14 @@ Spec: `2026-10-30-import-visure-catastali-design.md`.
   li importa.
 - Proposta di modifiche da confermare: anagrafiche da aggiungere, unità da
   aggiungere o aggiornare (campo per campo), diritti da aggiungere.
+- **Tipo delle unità nuove** (obbligatorio, testo libero con suggerimenti):
+  proposto dall'abbinamento tipo ↔ categoria inserito dall'utente, poi
+  "Appartamento" per le abitazioni, i valori brevi di A/10, C/1, C/2, C/6,
+  C/7 e infine la tabella della scheda unità per ogni categoria
+  (`services/tipo_immobile_default.py`, da tenere allineata a
+  `UnitaImmobiliareForm`; D/10 → "Fabbricato agricolo"). I suggerimenti
+  (`tipi_suggeriti` della proposta) sono i tipi comuni più quelli già usati
+  nelle unità del tenant.
 - Abbinamento: soggetto per codice fiscale; senza CF, una riga con la data
   di nascita è una persona fisica, abbinata per cognome + nome + data di
   nascita (con più anagrafiche uguali nessuna è abbinata: avviso e creazione

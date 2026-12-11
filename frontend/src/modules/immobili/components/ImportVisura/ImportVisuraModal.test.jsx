@@ -121,6 +121,15 @@ describe('ImportVisuraModal', () => {
     expect(visuraImportAPI.apply).toHaveBeenCalledTimes(1);
   });
 
+  it('suggests the types from the proposal, including those already in use', async () => {
+    visuraImportAPI.preview.mockResolvedValue({ data: { ...proposta, tipi_suggeriti: ['Appartamento', 'Rudere'] } });
+    const { container } = render(<ImportVisuraModal onClose={() => {}} onImported={() => {}} />);
+    await uploadAndAnalyze();
+    await screen.findByLabelText(/tipo immobile foglio 99 particella 666 sub 30/i);
+    const opzioni = [...container.querySelectorAll('#visura-tipi option')].map((o) => o.value);
+    expect(opzioni).toEqual(['Appartamento', 'Rudere']);
+  });
+
   it('skips a visura and reports per-file outcome', async () => {
     visuraImportAPI.preview.mockResolvedValue({ data: proposta });
     const onImported = vi.fn();

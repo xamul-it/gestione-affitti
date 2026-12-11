@@ -671,6 +671,7 @@ def test_compatta_importa_fabbricati_e_terreni(pg_session, storage):
     assert [s.nominativo for s in proposta.soggetti] == ["VERDI Carlo", "VERDI Anna", "SOCIETA' AGRICOLA ESEMPIO S.S."]
     d10 = _unita(proposta, "12", "345", None)
     assert d10.categoria_catastale_id is not None
+    assert d10.tipo == "Fabbricato agricolo"
     d10.tipo = "Fabbricato rurale"
     result = apply_proposal(pg_session, proposta, b"%PDF-1.4 prova", "visura.pdf", TENANT)
     assert (len(result.unita_create), len(result.terreni_creati)) == (2, 2)
@@ -689,3 +690,13 @@ def test_preview_lettura_incompleta_422(pg_session, storage, monkeypatch):
         _preview(pg_session, "analitica.pdf")
     assert exc.value.status_code == 422
     assert "dichiara 3 fabbricati, letti 2" in exc.value.detail
+
+
+def test_tipi_suggeriti_include_tipi_in_uso(pg_session, sintetica):
+    pg_session.add(UnitaImmobiliare(codice="TEST-VIS-RUD", tipo="Rudere", indirizzo="Via X 1", citta="Bologna",
+                                    provincia="BO", cap="40100"))
+    pg_session.flush()
+    proposta = build_proposal(pg_session, sintetica)
+    assert "Rudere" in proposta.tipi_suggeriti
+    assert "Appartamento" in proposta.tipi_suggeriti
+    assert proposta.tipi_suggeriti == sorted(set(proposta.tipi_suggeriti), key=str.casefold)
