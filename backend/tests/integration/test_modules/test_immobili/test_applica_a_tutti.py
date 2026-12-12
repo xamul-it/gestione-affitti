@@ -133,3 +133,14 @@ def test_applica_anteprima_superata(ctx):
         applica_a_tutti(db, TEST_TENANT, None, a.id, s0.id, "proprieta", quota="1/1", data_inizio=None,
                         data_fine=None, note=None, beni_attesi=[u1.id])
     assert db.query(Relazione).filter(Relazione.soggetto_id == s0.id).count() == 0
+
+
+def test_anteprima_superata_anche_se_ora_nessun_bene_da_creare(ctx):
+    """The preview showed beni to create, and now none: the user must see a fresh preview (409), not 400."""
+    db, a, _, (u1, u2, t), (s0, _) = ctx
+    for b in (u1, u2, t):
+        b.attivo = False
+    db.flush()
+    with pytest.raises(AnteprimaSuperata):
+        applica_a_tutti(db, TEST_TENANT, None, a.id, s0.id, "proprieta", quota="1/1", data_inizio=None,
+                        data_fine=None, note=None, beni_attesi=[u1.id])

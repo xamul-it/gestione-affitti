@@ -109,10 +109,11 @@ def applica_a_tutti(db: Session, tenant_schema: str, user_id: Optional[int], rag
     esiti = anteprima_applica(db, raggruppamento_id, soggetto_id, tipo, quota=quota,
                               data_inizio=data_inizio, data_fine=data_fine)
     da_creare = [e for e in esiti if e.crea]
-    if not da_creare:
-        raise ValueError(NESSUN_BENE)
+    # A preview that changed comes first: the form redoes it and shows the reasons.
     if sorted(e.bene_id for e in da_creare) != sorted(beni_attesi):
         raise AnteprimaSuperata("I beni del raggruppamento sono cambiati: rifai l'anteprima")
+    if not da_creare:
+        raise ValueError(NESSUN_BENE)
     creati, avvisi = [], []
     for e in da_creare:
         try:

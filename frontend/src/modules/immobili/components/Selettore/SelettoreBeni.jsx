@@ -28,11 +28,15 @@ export default function SelettoreBeni({
   const [caricando, setCaricando] = useState(false);
   const [error, setError] = useState(null);
   const listaRef = useRef(null);
+  // Bumped by every new search: a later page of an older search is dropped.
+  const ricerca = useRef(0);
   const testo = q.trim();
   const cercaVuoto = cosa === 'rami';
 
   useEffect(() => {
     setError(null);
+    ricerca.current += 1;
+    setCaricando(false);
     if (!testo && !cercaVuoto) { setVoci(null); setAltri(false); setCercando(false); return undefined; }
     let attivo = true;
     setCercando(true);
@@ -47,9 +51,11 @@ export default function SelettoreBeni({
 
   const carica = async () => {
     const prima = voci.length;
+    const questa = ricerca.current;
     setCaricando(true);
     try {
       const r = await beniAPI.cerca({ q: testo, cosa, tipoBene, escludiRamo, offset: prima, limit: PAGINA });
+      if (questa !== ricerca.current) return;
       setVoci((vecchie) => [...vecchie, ...r.data.voci]);
       setAltri(r.data.altri);
       // The focus goes to the first new voce, so the list does not jump away from the user.
@@ -57,9 +63,9 @@ export default function SelettoreBeni({
         listaRef.current?.querySelectorAll('[data-voce]')[prima]?.focus();
       });
     } catch (err) {
-      setError(formatApiError(err));
+      if (questa === ricerca.current) setError(formatApiError(err));
     } finally {
-      setCaricando(false);
+      if (questa === ricerca.current) setCaricando(false);
     }
   };
 

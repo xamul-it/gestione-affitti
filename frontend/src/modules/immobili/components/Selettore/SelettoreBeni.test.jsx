@@ -97,4 +97,22 @@ describe('SelettoreBeni', () => {
     cerca('yyy');
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Permessi insufficienti'));
   });
+
+  it('una pagina arrivata dopo un cambio di ricerca non si accoda', async () => {
+    const prima = Array.from({ length: 25 }, (_, i) => bene(i + 1, `P-${i + 1}`));
+    let rispondi;
+    beniAPI.cerca
+      .mockResolvedValueOnce(pagina(prima, true))
+      .mockReturnValueOnce(new Promise((r) => { rispondi = r; }))
+      .mockResolvedValueOnce(pagina([bene(50, 'NUOVA')]));
+    render(<Prova cosa="beni" />);
+    cerca('p-');
+    fireEvent.click(await screen.findByRole('button', { name: 'Altri risultati' }));
+    cerca('nuova');
+    expect(await screen.findByRole('button', { name: /NUOVA/ })).toBeInTheDocument();
+    rispondi(pagina([bene(99, 'VECCHIA-99')]));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('button', { name: /VECCHIA-99/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });
