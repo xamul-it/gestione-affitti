@@ -15,8 +15,8 @@ from app.core.auth.dependencies import get_current_active_user
 from app.core.auth.models import User
 from app.core.database import get_db, get_tenant_schema
 
-from ..models import Bene, CollegamentoBeni, VariazioneCatastale
-from ..schemas.bene import BeneResponse, SpostaBene
+from ..models import Bene, CollegamentoBeni, Raggruppamento, VariazioneCatastale
+from ..schemas.bene import BeneResponse, RisultatiSelettore, SpostaBene, VoceSelettore
 from ..schemas.collegamento_beni import (
     CollegamentiBeneResponse, CollegamentoCreate, CollegamentoOut, CollegamentoUpdate,
 )
@@ -28,7 +28,7 @@ from ..schemas.relazioni_bene import (
     RelazioneBeneCreata, RelazioneBeneCreate, RelazioniBeneResponse,
 )
 from ..services.relazioni_bene import PERMESSO_PER_TIPO, crea_relazione_bene, relazioni_del_bene
-from ..services.raggruppamenti import antenati, sposta_bene
+from ..services.raggruppamenti import antenati, discendenti_ids, percorso_testo, sposta_bene
 from ..services.ruoli_bene import riepilogo_bene
 from ..schemas.immobili import VariazioneCatastaleResponse
 from ..schemas.riepilogo_bene import RiepilogoBeneResponse
@@ -80,21 +80,73 @@ def get_beni(
     query = db.query(Bene).filter(Bene.tipo_bene.in_(tipi))
     if attivo is not None:
         query = query.filter(Bene.attivo.is_(attivo))
-    if q and q.strip():
-        testo = q.strip()
-        fp = _FOGLIO_PARTICELLA.match(testo)
-        if fp:
-            # Leading zeros are ignored, as in the visure matching.
-            query = query.filter(
-                Bene.foglio.op("~")(f"^0*{re.escape(fp.group(1))}$"),
-                Bene.particella.op("~")(f"^0*{re.escape(fp.group(2))}$"),
-            )
-        else:
-            like = f"%{testo}%"
-            query = query.filter(or_(
-                Bene.codice.ilike(like), Bene.indirizzo.ilike(like), Bene.comune.ilike(like),
+    return _filtra_testo(query, q).order_by(Bene.codice).limit(500).all()
+
+
+def _filtra_testo(query, q: Optional[str]):
+    """Foglio/particella (leading zeros ignored, as in the visure matching) or code, address, comune."""
+    if not q or not q.strip():
+        return query
+    testo = q.strip()
+    fp = _FOGLIO_PARTICELLA.match(testo)
+    if fp:
+        return query.filter(
+            Bene.foglio.op("~")(f"^0*{re.escape(fp.group(1))}$"),
+            Bene.particella.op("~")(f"^0*{re.escape(fp.group(2))}$"),
+        )
+    like = f"%{testo}%"
+    return query.filter(or_(Bene.codice.ilike(like), Bene.indirizzo.ilike(like), Bene.comune.ilike(like)))
+
+
+@router.get("/cerca", response_model=RisultatiSelettore)
+def cerca_beni(
+    q: Optional[str] = Query(None, description="Come in GET /beni; per i raggruppamenti, il nome"),
+    cosa: str = Query("tutti", pattern="^(beni|rami|tutti)$"),
+    tipo_bene: Optional[str] = Query(None, pattern="^(UNITA|TERRENO)$"),
+    escludi_ramo: Optional[int] = Query(None, description="Esclude il raggruppamento e quelli sotto"),
+    solo_attivi: bool = Query(False),
+    offset: int = Query(0, ge=0),
+    limit: int = Query(25, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Shared picker: active raggruppamenti (by path) then beni (by code), paginated over the joined list."""
+    tipi = _tipi_o_403(current_user)
+    if tipo_bene:
+        tipi = tipi & {tipo_bene}
+    per_id = {r.id: r for r in db.query(Raggruppamento)}
+
+    rami: List[VoceSelettore] = []
+    if cosa in ("rami", "tutti"):
+        esclusi = discendenti_ids(db, escludi_ramo) if escludi_ramo else set()
+        testo = (q or "").strip().lower()
+        for r in per_id.values():
+            if r.attivo and r.id not in esclusi and testo in r.nome.lower():
+                rami.append(VoceSelettore(genere="RAGGRUPPAMENTO", id=r.id, tipo_raggruppamento=r.tipo,
+                                          etichetta=r.nome, percorso=percorso_testo(per_id, r)))
+        rami.sort(key=lambda v: v.percorso.lower())
+
+    beni_query = None
+    totale_beni = 0
+    if cosa in ("beni", "tutti") and tipi:
+        beni_query = _filtra_testo(db.query(Bene).filter(Bene.tipo_bene.in_(tipi)), q)
+        if solo_attivi:
+            beni_query = beni_query.filter(Bene.attivo.is_(True))
+        totale_beni = beni_query.count()
+
+    voci = rami[offset:offset + limit]
+    resto = limit - len(voci)
+    if beni_query is not None and resto > 0:
+        for b in beni_query.order_by(Bene.codice, Bene.id).offset(max(0, offset - len(rami))).limit(resto):
+            dettaglio = b.descrizione or b.indirizzo
+            ramo = per_id.get(b.raggruppamento_id)
+            voci.append(VoceSelettore(
+                genere="BENE", id=b.id, tipo_bene=b.tipo_bene, codice=b.codice,
+                etichetta=f"{b.codice} · {dettaglio}" if dettaglio else b.codice,
+                percorso=percorso_testo(per_id, ramo) if ramo else "",
             ))
-    return query.order_by(Bene.codice).limit(500).all()
+    totale = len(rami) + totale_beni
+    return RisultatiSelettore(voci=voci, totale=totale, altri=offset + len(voci) < totale)
 
 
 @router.get("/{bene_id}", response_model=BeneResponse)

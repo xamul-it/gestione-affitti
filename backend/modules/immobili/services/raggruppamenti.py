@@ -106,6 +106,19 @@ def antenati(db: Session, raggruppamento_id: int) -> list[Raggruppamento]:
     return [per_id[i] for i in righe]
 
 
+SEPARATORE = " › "
+
+
+def percorso_testo(per_id: dict, ramo: Raggruppamento) -> str:
+    """Names from the root down to the ramo, joined by SEPARATORE; per_id maps id -> Raggruppamento."""
+    nomi, visti, corrente = [], set(), ramo
+    while corrente is not None and corrente.id not in visti:
+        visti.add(corrente.id)
+        nomi.append(corrente.nome)
+        corrente = per_id.get(corrente.padre_id)
+    return SEPARATORE.join(reversed(nomi))
+
+
 def discendenti_ids(db: Session, raggruppamento_id: int) -> set[int]:
     """Ids of the ramo and of every ramo below it."""
     return set(db.execute(text("""

@@ -24,7 +24,7 @@ from ..schemas.raggruppamenti import (
 from ..schemas.relazioni_bene import RelazioneBeneCreata, RelazioneBeneCreate, RelazioniBeneResponse
 from ..services.raggruppamenti import (
     RamoNonCancellabile, aggiorna_raggruppamento, antenati, avvisi_fondo, cancella_raggruppamento, crea_raggruppamento,
-    ha_storia, sposta_raggruppamento,
+    ha_storia, percorso_testo, sposta_raggruppamento,
 )
 from ..services.relazioni_bene import (
     crea_relazione_raggruppamento, permessi_modifica_ramo, permessi_vista_ramo, relazioni_del_raggruppamento,
@@ -35,7 +35,6 @@ router = APIRouter(prefix="/raggruppamenti", tags=["Raggruppamenti"])
 
 _VISTA = ("immobile.view", "terreno.view")
 _MODIFICA = ("immobile.edit", "terreno.edit")
-SEPARATORE = " › "
 
 
 def _verifica(utente, alternativi, *richiesti) -> None:
@@ -84,15 +83,6 @@ def _beni_visibili(db: Session, utente, ramo_ids: List[int]) -> Dict[int, List[B
     return out
 
 
-def _percorso_testo(per_id: Dict[int, Raggruppamento], ramo: Raggruppamento) -> str:
-    nomi, visti, corrente = [], set(), ramo
-    while corrente is not None and corrente.id not in visti:
-        visti.add(corrente.id)
-        nomi.append(corrente.nome)
-        corrente = per_id.get(corrente.padre_id)
-    return SEPARATORE.join(reversed(nomi))
-
-
 @router.get("/")
 def get_raggruppamenti(
     vista: str = Query("albero", pattern="^(albero|piatta)$"),
@@ -107,7 +97,7 @@ def get_raggruppamenti(
     per_id = {r.id: r for r in tutti}
     visibili = [r for r in tutti if includi_archiviati or r.attivo]
     if vista == "piatta":
-        righe = [RamoPiatto(id=r.id, tipo=r.tipo, nome=r.nome, attivo=r.attivo, percorso=_percorso_testo(per_id, r))
+        righe = [RamoPiatto(id=r.id, tipo=r.tipo, nome=r.nome, attivo=r.attivo, percorso=percorso_testo(per_id, r))
                  for r in visibili if tipo is None or r.tipo == tipo]
         return sorted(righe, key=lambda r: r.percorso.lower())
     beni = _beni_visibili(db, current_user, [r.id for r in visibili])

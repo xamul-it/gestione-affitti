@@ -1,5 +1,5 @@
 """Common view of a bene (unit or land parcel) for listings and pickers."""
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict
 
@@ -32,3 +32,20 @@ class BeneResponse(BaseModel):
 
 class SpostaBene(BaseModel):
     raggruppamento_id: Optional[int] = None
+
+
+class VoceSelettore(BaseModel):
+    """One choice of the shared picker: a bene or a raggruppamento."""
+    genere: Literal["BENE", "RAGGRUPPAMENTO"]
+    id: int
+    tipo_bene: Optional[str] = None
+    tipo_raggruppamento: Optional[str] = None
+    codice: Optional[str] = None
+    etichetta: str
+    percorso: str = ""
+
+
+class RisultatiSelettore(BaseModel):
+    voci: List[VoceSelettore]
+    totale: int
+    altri: bool
