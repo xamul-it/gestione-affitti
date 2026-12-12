@@ -47,3 +47,37 @@ class RelazioniBeneResponse(BaseModel):
 class RelazioneBeneCreata(BaseModel):
     relazione: RelazioneBeneOut
     avvisi: List[str]
+
+
+# --- "Applica a tutti i beni del raggruppamento" (phase 5b) ---------------------------------------------
+
+class ApplicaDiritto(BaseModel):
+    soggetto_id: int
+    tipo: str
+    quota: Optional[str] = None
+    data_inizio: Optional[date] = None
+    data_fine: Optional[date] = None
+    note: Optional[str] = None
+
+
+class ApplicaDirittoConferma(ApplicaDiritto):
+    beni_attesi: List[int]
+
+
+class EsitoBeneOut(BaseModel):
+    bene_id: int
+    codice: str
+    tipo_bene: str
+    percorso: str
+    crea: bool
+    motivo: Optional[str] = None
+
+
+class AnteprimaApplica(BaseModel):
+    esiti: List[EsitoBeneOut]
+
+
+class ApplicaRisultato(BaseModel):
+    creati: int
+    saltati: List[EsitoBeneOut]
+    avvisi: List[str]

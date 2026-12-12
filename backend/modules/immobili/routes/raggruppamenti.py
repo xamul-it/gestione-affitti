@@ -21,7 +21,11 @@ from ..schemas.raggruppamenti import (
     BeneNelRamo, RaggruppamentoCreate, RaggruppamentoDettaglio, RaggruppamentoUpdate, RamoAlbero, RamoBase,
     RamoPiatto, SpostaRaggruppamento,
 )
-from ..schemas.relazioni_bene import RelazioneBeneCreata, RelazioneBeneCreate, RelazioniBeneResponse
+from ..schemas.relazioni_bene import (
+    AnteprimaApplica, ApplicaDiritto, ApplicaDirittoConferma, ApplicaRisultato, EsitoBeneOut, RelazioneBeneCreata,
+    RelazioneBeneCreate, RelazioniBeneResponse,
+)
+from ..services.applica_a_tutti import AnteprimaSuperata, anteprima_applica, applica_a_tutti
 from ..services.raggruppamenti import (
     RamoNonCancellabile, aggiorna_raggruppamento, antenati, avvisi_fondo, cancella_raggruppamento, crea_raggruppamento,
     ha_storia, percorso_testo, sposta_raggruppamento,
@@ -218,3 +222,52 @@ def create_relazione_raggruppamento(
     righe = relazioni_del_raggruppamento(db, tenant_schema, raggruppamento_id)
     riga = next(r for famiglia in righe.values() for r in famiglia if r["id"] == rel.id)
     return {"relazione": riga, "avvisi": avvisi}
+
+
+# --- The same real right on every bene below the ramo (phase 5b): preview, then apply -------------------
+
+def _esito(e) -> EsitoBeneOut:
+    return EsitoBeneOut(**vars(e))
+
+
+def _permessi_applica(db: Session, utente, raggruppamento_id: int) -> None:
+    _verifica(utente, _MODIFICA, "soggetto.view", "soggetto.edit")
+    _verifica_eredita(db, utente, _ramo(db, raggruppamento_id))
+
+
+@router.post("/{raggruppamento_id}/applica-diritto/anteprima", response_model=AnteprimaApplica)
+def preview_applica_diritto(raggruppamento_id: int, dati: ApplicaDiritto, db: Session = Depends(get_db),
+                            current_user: User = Depends(get_current_active_user)):
+    """What creating the right on every bene below would do: created or skipped, with the reason. No writes."""
+    _permessi_applica(db, current_user, raggruppamento_id)
+    try:
+        esiti = anteprima_applica(db, raggruppamento_id, dati.soggetto_id, dati.tipo, quota=dati.quota,
+                                  data_inizio=dati.data_inizio, data_fine=dati.data_fine)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return AnteprimaApplica(esiti=[_esito(e) for e in esiti])
+
+
+@router.post("/{raggruppamento_id}/applica-diritto", response_model=ApplicaRisultato, status_code=201)
+def apply_applica_diritto(raggruppamento_id: int, dati: ApplicaDirittoConferma, db: Session = Depends(get_db),
+                          tenant_schema: Optional[str] = Depends(get_tenant_schema),
+                          current_user: User = Depends(get_current_active_user)):
+    """Creates the right on the beni of the preview, all or none. 409 if the preview no longer holds."""
+    _permessi_applica(db, current_user, raggruppamento_id)
+    try:
+        creati, saltati, avvisi = applica_a_tutti(
+            db, tenant_schema, current_user.id, raggruppamento_id, dati.soggetto_id, dati.tipo, quota=dati.quota,
+            data_inizio=dati.data_inizio, data_fine=dati.data_fine, note=dati.note, beni_attesi=dati.beni_attesi)
+    except AnteprimaSuperata as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc))
+    except LookupError as exc:
+        db.rollback()
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc))
+    db.commit()
+    return ApplicaRisultato(creati=len(creati), saltati=[_esito(e) for e in saltati], avvisi=avvisi)
