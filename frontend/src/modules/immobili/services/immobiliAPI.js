@@ -64,6 +64,10 @@ export const unitaImmobiliariAPI = {
 // Beni API: units and land parcels together (listing, detail, cadastral changes)
 export const beniAPI = {
   getAll: (params = {}) => api.get('/beni/', { params }),
+  // Shared picker: beni and/or raggruppamenti, paginated. Returns { voci, totale, altri }.
+  cerca: ({ q, cosa, tipoBene, escludiRamo, offset = 0, limit = 25 } = {}) => api.get('/beni/cerca', {
+    params: { q: q || undefined, cosa, tipo_bene: tipoBene, escludi_ramo: escludiRamo, offset, limit },
+  }),
   getById: (id) => api.get(`/beni/${id}`),
   // Catastal changes log (from visure and manual edits), newest first.
   getVariazioni: (id) => api.get(`/beni/${id}/variazioni-catastali`),

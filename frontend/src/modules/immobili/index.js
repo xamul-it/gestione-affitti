@@ -29,6 +29,9 @@ export * from './services/immobiliAPI.js';
 export { default as UnitaImmobiliariList } from './components/UnitaImmobiliari/UnitaImmobiliariList';
 export { default as UnitaImmobiliareForm } from './components/UnitaImmobiliari/UnitaImmobiliareForm';
 
+// Selettore unico di beni e raggruppamenti (anche per gli altri moduli)
+export { default as SelettoreBeni } from './components/Selettore/SelettoreBeni';
+
 // Terreni
 export { default as TerreniList } from './components/Terreni/TerreniList';
 export { default as TerrenoForm } from './components/Terreni/TerrenoForm';
