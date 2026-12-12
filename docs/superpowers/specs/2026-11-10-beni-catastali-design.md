@@ -4,9 +4,9 @@ Data: 2026-11-10 · aggiornata il 2026-11-12 (collegamenti), il 2026-11-13
 (fase 2a fatta), il 2026-11-25 (fase 2b fatta), **riscritta il 2026-11-25**
 (perimetro ristretto ai beni; relazione unica; raggruppamenti ad albero) e
 aggiornata il 2026-11-25 (fase 3 fatta; decisioni sulla fase 4, divisa in
-4a/4b/4c).
-Stato: fasi 1, 2a, 2b, 3, 4a e 4b rilasciate (4b il 2026-12-01); prossima la
-fase 4c (selettore unico, "applica a tutti").
+4a/4b/4c) e il 2026-12-12 (fasi 4c e 5 fatte; decisioni sulla fase 5).
+Stato: fasi 1, 2a, 2b, 3, 4a, 4b, 4c (import visure, 4c-3 l'11/12) e 5
+(selettore unico, "applica a tutti", 2026-12-12) rilasciate.
 
 ## Perimetro
 
@@ -219,8 +219,12 @@ Il catalogo guadagna tre campi nei `relation_types` (sincronizzati in
   2026-11-25): dalla scheda del ramo si sceglie soggetto, tipo di diritto
   reale, quota e date, e il servizio crea la stessa relazione su ogni bene
   contenuto (anche nei sotto-rami). Prima mostra l'elenco dei beni e salta,
-  segnalandoli, quelli dove il soggetto ha già quel diritto aperto o dove le
-  quote supererebbero l'intero. Le relazioni create sono normali relazioni dei
+  segnalandoli, quelli dove il soggetto ha già quel diritto in un periodo che
+  si sovrappone a quello nuovo, quelli non attivi e quelli dove le quote dello
+  stesso tipo valide alla data di inizio supererebbero l'intero. Serve il
+  `.edit` di ogni tipo di bene contenuto. La conferma ricalcola l'anteprima:
+  se i beni da creare sono cambiati risponde 409 e non crea nulla; un errore
+  su un bene annulla tutto. Le relazioni create sono normali relazioni dei
   beni: nessun legame col ramo resta dopo.
 - Il **titolo** del godimento è il tipo stesso (locazione, affitto agrario,
   comodato). Per il comodato scritto la relazione può portare in `dati` gli
@@ -330,9 +334,11 @@ personali (verificato con l'Archivio Fiscale il 2026-11-27, issue #5):
 - Le rotte `/proprietari`, `/diritti-immobile`, `/conduttori`,
   `/assegnazioni-conduttore` spariscono a fine migrazione; il frontend
   passa alle relazioni.
-- Selettore: `/api/v1/beni/cerca?q=…&rami=true` cerca tra unità, terreni e
-  rami (codice, indirizzo, foglio/particella, nome del ramo), senza il
-  limite di 20 di oggi (paginato).
+- Selettore: `/api/v1/beni/cerca?q=…&cosa=beni|rami|tutti&tipo_bene=&escludi_ramo=`
+  cerca tra unità, terreni e rami (codice, indirizzo, comune,
+  foglio/particella; nome del ramo), paginato (`offset`, `limit` ≤ 100).
+- Applica a tutti: `POST /api/v1/raggruppamenti/{id}/applica-diritto/anteprima`
+  e `POST /api/v1/raggruppamenti/{id}/applica-diritto` (con `beni_attesi`).
 
 ### Interfaccia
 
@@ -347,13 +353,16 @@ personali (verificato con l'Archivio Fiscale il 2026-11-27, issue #5):
 - **Proprietari** e **Conduttori** restano voci di menu: lista unica delle
   anagrafiche prefiltrata per famiglia (diritti reali / godimento), come
   previsto dalla spec delle relazioni.
-- **Selettore unico** di beni e rami ovunque si sceglie un bene.
+- **Selettore unico** di beni e rami ovunque si sceglie un bene. Nel
+  caricamento documenti si scelgono solo unità (l'analisi è costruita sulle
+  unità: APE, differenze sui campi dell'unità); terreni e rami sono rinviati
+  all'issue #10.
 
 ### Import visure
 
 Le visure scrivono i diritti reali come relazioni (tipo dalla visura,
 quota, date). L'annotazione di
-ruralità si leggerà dalle visure nella fase 5 (oggi si inserisce a mano).
+ruralità si legge dalle visure dalla 4c-3 (2026-12-11).
 La chiave del bene non cambia (comune + foglio + particella
 + denominatore + subalterno). Se una visura più recente cambia gli
 intestatari, l'import propone di chiudere le relazioni vecchie con una
@@ -452,7 +461,15 @@ Ogni fase si rilascia da sola.
    rami (paginato); in costi/ricavi, contratti e calcoli si scelgono solo
    beni, mai rami. "Applica a tutti i beni del ramo" per i diritti reali con
    anteprima e creazione in un'unica transazione; il controllo "le quote
-   supererebbero l'intero" usa le frazioni esatte della fase 3.
+   supererebbero l'intero" usa le frazioni esatte della fase 3. Fatta il
+   2026-12-12 (piano
+   `docs/superpowers/plans/2026-12-12-beni-fase5-selettore-applica-a-tutti.md`).
+   Decisioni dell'utente del 2026-12-12, **rivedibili dopo l'uso**: (1) i
+   beni dove le quote supererebbero l'intero si saltano e si segnalano;
+   (2) i beni non attivi si saltano; (3) senza il `.edit` di ogni tipo di
+   bene contenuto l'operazione è bloccata; (4) "ha già quel diritto" guarda
+   la sovrapposizione delle date, non solo i diritti aperti oggi; (5) nel
+   caricamento documenti si scelgono solo unità.
 
 ## Domande aperte
 
