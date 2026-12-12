@@ -166,6 +166,19 @@ def somma_quote_aperte(db: Session, bene_id: int, tipo: str) -> Fraction:
     return sum((r.quota_frazione for r in righe if e_corrente(r.data_fine)), Fraction(0))
 
 
+def somma_quote_al(db: Session, bene_id: int, tipo: str, d: date) -> Fraction:
+    """Exact sum of the shares of a type on a bene among the relations valid on day d."""
+    righe = (
+        db.query(Relazione)
+        .join(RuoloDisponibile, RuoloDisponibile.id == Relazione.ruolo_id)
+        .filter(RuoloDisponibile.codice == tipo, RuoloDisponibile.modulo_id == MODULO,
+                Relazione.entity_type == ENTITY_TYPE, Relazione.entity_id == bene_id,
+                Relazione.quota_numeratore.isnot(None))
+        .all()
+    )
+    return sum((r.quota_frazione for r in righe if _valida_il(r, d)), Fraction(0))
+
+
 def crea_relazione_bene(
     db: Session, tenant_schema: str, user_id: Optional[int], bene_id: int, soggetto_id: int, tipo: str, *,
     quota: Union[str, Tuple[int, int], None] = None, data_inizio: Optional[date] = None,
