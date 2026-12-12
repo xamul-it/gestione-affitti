@@ -98,6 +98,10 @@ export const raggruppamentiAPI = {
   delete: (id) => api.delete(`/raggruppamenti/${id}`),
   getRelazioni: (id, { soloCorrenti = true } = {}) => api.get(`/raggruppamenti/${id}/relazioni`, { params: { solo_correnti: soloCorrenti } }),
   createRelazione: (id, data) => api.post(`/raggruppamenti/${id}/relazioni`, data),
+  // The same real right on every bene below: preview ({ esiti }) then apply with beni_attesi
+  // ({ creati, saltati, avvisi }; 409 if the preview no longer holds).
+  anteprimaApplica: (id, dati) => api.post(`/raggruppamenti/${id}/applica-diritto/anteprima`, dati),
+  applica: (id, dati) => api.post(`/raggruppamenti/${id}/applica-diritto`, dati),
 };
 
 // Condomini API

@@ -23,6 +23,11 @@ vi.mock('../../../../core/components/Documenti/DocumentiPanel', () => ({
 vi.mock('../../../../components/Platform/Scadenze/ScadenzeSection', () => ({
   default: ({ modulo, entityType, entityId }) => <div>Scadenze {modulo} {entityType} {entityId}</div>,
 }));
+vi.mock('./ApplicaDirittoForm', () => ({
+  default: ({ ramoId, nomeRamo, onClose }) => (
+    <div>Applica a {ramoId} {nomeRamo}<button type="button" onClick={() => onClose(true)}>Fatto</button></div>
+  ),
+}));
 vi.mock('../BeneScheda/SoggettiSection', () => ({
   default: ({ famiglie }) => <div>Soggetti del ramo {famiglie.join(',')}</div>,
 }));
@@ -180,5 +185,22 @@ describe('RaggruppamentoScheda', () => {
     renderScheda();
     await screen.findByRole('heading', { name: 'Edificio A', level: 2 });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('applica un diritto a tutti i beni dal raggruppamento con contenuto', async () => {
+    renderScheda();
+    await screen.findByRole('heading', { name: 'Edificio A', level: 2 });
+    fireEvent.click(screen.getByRole('button', { name: 'Applica un diritto a tutti i beni' }));
+    expect(screen.getByText('Applica a 2 Edificio A')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Fatto' }));
+    await waitFor(() => expect(raggruppamentiAPI.getById).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText('Applica a 2 Edificio A')).not.toBeInTheDocument();
+  });
+
+  it('niente "applica a tutti" su un raggruppamento vuoto', async () => {
+    raggruppamentiAPI.getById.mockResolvedValue({ data: { ...dettaglio, figli: [], beni: [] } });
+    renderScheda();
+    await screen.findByRole('heading', { name: 'Edificio A', level: 2 });
+    expect(screen.queryByRole('button', { name: 'Applica un diritto a tutti i beni' })).not.toBeInTheDocument();
   });
 });

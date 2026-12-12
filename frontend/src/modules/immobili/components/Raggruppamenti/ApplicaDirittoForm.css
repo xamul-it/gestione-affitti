@@ -1,0 +1,42 @@
+/* Preview of "Applica un diritto a tutti i beni" (inside a FormModal, outside the page scopes). */
+.applica-diritto__anteprima {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.applica-diritto__anteprima p {
+  margin: 0;
+}
+
+.applica-diritto__tabella {
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-md);
+}
+
+.applica-diritto__tabella table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-small);
+}
+
+.applica-diritto__tabella th,
+.applica-diritto__tabella td {
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.applica-diritto__tabella th {
+  position: sticky;
+  top: 0;
+  background: var(--gray-100);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.applica-diritto__tabella tr.is-saltato td {
+  color: var(--gray-600);
+}

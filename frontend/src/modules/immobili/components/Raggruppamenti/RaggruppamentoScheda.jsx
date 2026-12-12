@@ -14,6 +14,7 @@ import SoggettiSection from '../BeneScheda/SoggettiSection';
 import PercorsoRamo from './PercorsoRamo';
 import RaggruppamentoForm from './RaggruppamentoForm';
 import SceltaRamo from './SceltaRamo';
+import ApplicaDirittoForm from './ApplicaDirittoForm';
 import { SEPARATORE, etichettaTipo } from './rami';
 import '../BeneScheda/BeneScheda.css';
 import './Raggruppamenti.css';
@@ -45,6 +46,7 @@ function Scheda({ ramoId }) {
   const [nuovoFiglio, setNuovoFiglio] = useState(false);
   const [sposta, setSposta] = useState(false);
   const [elimina, setElimina] = useState(false);
+  const [applica, setApplica] = useState(false);
   const [occupato, setOccupato] = useState(false);
   const occupatoRef = useRef(false); // blocks a double click before the re-render
   const spostaRef = useRef(null);
@@ -159,11 +161,18 @@ function Scheda({ ramoId }) {
       <section className="scheda-card" aria-labelledby="ramo-contenuto">
         <div className="collegamenti__head">
           <h3 id="ramo-contenuto" className="scheda-card__title">Contenuto</h3>
-          {ramo.attivo && (
-            <Button variant="secondary" size="sm" onClick={() => setNuovoFiglio(true)}>
-              <Plus size={16} aria-hidden="true" /> Sottoraggruppamento
-            </Button>
-          )}
+          <div className="raggruppamento__azioni">
+            {(ramo.figli.length > 0 || ramo.beni.length > 0) && (
+              <Button variant="secondary" size="sm" onClick={() => setApplica(true)}>
+                Applica un diritto a tutti i beni
+              </Button>
+            )}
+            {ramo.attivo && (
+              <Button variant="secondary" size="sm" onClick={() => setNuovoFiglio(true)}>
+                <Plus size={16} aria-hidden="true" /> Sottoraggruppamento
+              </Button>
+            )}
+          </div>
         </div>
         {ramo.figli.length === 0 && ramo.beni.length === 0 ? (
           <EmptyState variant="compact" title="Vuoto"
@@ -213,6 +222,12 @@ function Scheda({ ramoId }) {
         <RaggruppamentoForm ramo={ramo} onClose={(salvato) => {
           setModifica(false);
           if (salvato) { toast.success('Raggruppamento salvato'); carica(); }
+        }} />
+      )}
+      {applica && (
+        <ApplicaDirittoForm ramoId={ramoId} nomeRamo={ramo.nome} onClose={(creati) => {
+          setApplica(false);
+          if (creati) carica();
         }} />
       )}
       {nuovoFiglio && (
