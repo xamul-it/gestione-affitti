@@ -38,7 +38,9 @@ describe('SelettoreBeni', () => {
     expect(beniAPI.cerca).toHaveBeenCalledWith({ q: 'u-1', cosa: 'tutti', tipoBene: undefined, escludiRamo: undefined, offset: 0, limit: 25 });
     expect(screen.getByRole('button', { name: /Edificio B.*Edificio/ })).toBeInTheDocument();
     fireEvent.click(voce);
+    expect(screen.getByRole('status')).toHaveTextContent('2 risultati');
     expect(onChange).toHaveBeenCalledWith(bene(1, 'U-1'));
+    expect(screen.getByText('Scelto:')).toHaveTextContent('Scelto: U-1 · Via Roma');
     expect(screen.getByRole('button', { name: /U-1 · Via Roma/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -48,7 +50,8 @@ describe('SelettoreBeni', () => {
     render(<Prova cosa="beni" />);
     cerca('p-');
     fireEvent.click(await screen.findByRole('button', { name: 'Altri risultati' }));
-    expect(await screen.findByRole('button', { name: /P-99/ })).toBeInTheDocument();
+    const nuova = await screen.findByRole('button', { name: /P-99/ });
+    await waitFor(() => expect(nuova).toHaveFocus());
     expect(beniAPI.cerca).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'p-', offset: 25 }));
     expect(screen.getByRole('button', { name: /P-1 · Via Roma/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Altri risultati' })).not.toBeInTheDocument();
@@ -89,7 +92,8 @@ describe('SelettoreBeni', () => {
     beniAPI.cerca.mockResolvedValueOnce(pagina([])).mockRejectedValueOnce({ response: { data: { detail: 'Permessi insufficienti' } } });
     render(<Prova cosa="beni" />);
     cerca('zzz');
-    expect(await screen.findByRole('status')).toHaveTextContent('Nessun risultato');
+    expect(screen.getByRole('status')).toHaveTextContent('Ricerca in corso…');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Nessun risultato'));
     cerca('yyy');
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Permessi insufficienti'));
   });

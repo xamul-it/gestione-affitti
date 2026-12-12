@@ -1,24 +1,49 @@
+/* Shared picker of beni and raggruppamenti: self-contained, it is used in several pages. */
 .selettore-beni {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  min-width: 0;
 }
 
-.selettore-beni__percorso {
-  display: block;
+.selettore-beni__label {
   font-size: var(--font-size-small);
-  font-weight: 400;
-  color: var(--gray-600);
+  font-weight: 600;
+  color: var(--color-ink);
 }
 
-.selettore-beni__tipo {
-  color: var(--gray-600);
-  font-weight: 400;
+.selettore-beni__input {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--gray-400);
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: var(--font-size-body);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  box-sizing: border-box;
 }
 
-.selettore-beni__scelta {
+.selettore-beni__input:focus-visible {
+  outline: none;
+  border-color: var(--color-ink);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.selettore-beni__scelta,
+.selettore-beni__stato {
   margin: 0;
   font-size: var(--font-size-small);
+}
+
+.selettore-beni__scelta:empty,
+.selettore-beni__stato:empty {
+  display: none;
+}
+
+.selettore-beni__stato {
+  color: var(--gray-600);
 }
 
 .selettore-beni__errore {
@@ -30,18 +55,58 @@
   font-size: var(--font-size-small);
 }
 
-.selettore-beni__altri {
-  align-self: flex-start;
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
+.selettore-beni__risultati {
+  list-style: none;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  max-height: 240px;
+  overflow-y: auto;
   border: 1px solid var(--gray-300);
   border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.selettore-beni__risultati.is-busy {
+  opacity: 0.6;
+}
+
+.selettore-beni__voce {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
   background: transparent;
+  color: var(--color-ink);
+  text-align: left;
   font: inherit;
   cursor: pointer;
 }
 
-.selettore-beni__altri:hover,
-.selettore-beni__altri:focus-visible {
+.selettore-beni__voce:hover {
   background: var(--gray-100);
+}
+
+.selettore-beni__voce:focus-visible {
+  outline: none;
+  background: var(--gray-100);
+  box-shadow: inset 0 0 0 3px var(--color-focus-ring);
+}
+
+.selettore-beni__voce[aria-pressed='true'] {
+  background: var(--gray-200);
+  font-weight: 600;
+}
+
+.selettore-beni__dettaglio {
+  display: block;
+  font-size: var(--font-size-small);
+  font-weight: 400;
+  color: var(--gray-600);
+}
+
+.selettore-beni__altri {
+  padding: var(--space-2) var(--space-3);
 }

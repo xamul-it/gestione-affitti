@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Button } from '../../../../components/UI';
 import { beniAPI } from '../../services/immobiliAPI';
 import { formatApiError } from '../../../../utils/errorHandling';
 import { etichettaTipo } from '../Raggruppamenti/rami';
@@ -23,29 +24,38 @@ export default function SelettoreBeni({
   const [q, setQ] = useState('');
   const [voci, setVoci] = useState(null); // null = nothing searched
   const [altri, setAltri] = useState(false);
+  const [cercando, setCercando] = useState(false);
   const [caricando, setCaricando] = useState(false);
   const [error, setError] = useState(null);
+  const listaRef = useRef(null);
   const testo = q.trim();
   const cercaVuoto = cosa === 'rami';
 
   useEffect(() => {
     setError(null);
-    if (!testo && !cercaVuoto) { setVoci(null); setAltri(false); return undefined; }
+    if (!testo && !cercaVuoto) { setVoci(null); setAltri(false); setCercando(false); return undefined; }
     let attivo = true;
+    setCercando(true);
     const t = setTimeout(() => {
       beniAPI.cerca({ q: testo, cosa, tipoBene, escludiRamo, offset: 0, limit: PAGINA })
         .then((r) => { if (attivo) { setVoci(r.data.voci); setAltri(r.data.altri); } })
-        .catch((err) => { if (attivo) { setVoci(null); setError(formatApiError(err)); } });
+        .catch((err) => { if (attivo) { setVoci(null); setError(formatApiError(err)); } })
+        .finally(() => { if (attivo) setCercando(false); });
     }, testo ? 250 : 0);
     return () => { attivo = false; clearTimeout(t); };
   }, [testo, cercaVuoto, cosa, tipoBene, escludiRamo]);
 
   const carica = async () => {
+    const prima = voci.length;
     setCaricando(true);
     try {
-      const r = await beniAPI.cerca({ q: testo, cosa, tipoBene, escludiRamo, offset: voci.length, limit: PAGINA });
-      setVoci((prima) => [...prima, ...r.data.voci]);
+      const r = await beniAPI.cerca({ q: testo, cosa, tipoBene, escludiRamo, offset: prima, limit: PAGINA });
+      setVoci((vecchie) => [...vecchie, ...r.data.voci]);
       setAltri(r.data.altri);
+      // The focus goes to the first new voce, so the list does not jump away from the user.
+      requestAnimationFrame(() => {
+        listaRef.current?.querySelectorAll('[data-voce]')[prima]?.focus();
+      });
     } catch (err) {
       setError(formatApiError(err));
     } finally {
@@ -57,56 +67,59 @@ export default function SelettoreBeni({
     ?.filter((v) => !(escludiBeneId && v.genere === 'BENE' && v.id === escludiBeneId));
   const scelta = (v) => valore && v && valore.genere === v.genere && valore.id === v.id;
 
+  let stato = '';
+  if (cercando) stato = 'Ricerca in corso…';
+  else if (elenco && elenco.length === 0 && (testo || !voceVuota)) stato = 'Nessun risultato';
+  else if (voci && voci.length > 0) stato = voci.length === 1 ? '1 risultato' : `${voci.length} risultati${altri ? ', altri disponibili' : ''}`;
+
   return (
     <div className="selettore-beni">
-      <label htmlFor={id}>{label}</label>
-      <input id={id} ref={inputRef} type="search" value={q} autoFocus={autoFocus}
+      <label className="selettore-beni__label" htmlFor={id}>{label}</label>
+      <input id={id} ref={inputRef} type="search" className="selettore-beni__input" value={q} autoFocus={autoFocus}
         aria-describedby={ariaDescribedBy} aria-invalid={ariaInvalid || undefined}
         onChange={(e) => setQ(e.target.value)} />
-      {valore && (
-        <p className="selettore-beni__scelta">Scelto: <strong>{testoVoce(valore)}</strong></p>
-      )}
+      <p className="selettore-beni__scelta" aria-live="polite">
+        {valore ? <>Scelto: <strong>{testoVoce(valore)}</strong></> : null}
+      </p>
       {error && <p className="selettore-beni__errore" role="alert">{error}</p>}
-      {elenco && elenco.length === 0 && !voceVuota && (
-        <p className="scheda-muted" role="status">Nessun risultato</p>
-      )}
+      <p className="selettore-beni__stato" role="status" aria-live="polite">{stato}</p>
       {elenco && (elenco.length > 0 || voceVuota) && (
-        <ul className="collegamento-risultati selettore-beni__risultati" aria-label="Risultati">
+        <ul ref={listaRef} className={`selettore-beni__risultati${cercando ? ' is-busy' : ''}`}
+          aria-label="Risultati" aria-busy={cercando || undefined}>
           {voceVuota && (
             <li>
-              <button type="button" aria-pressed={valore === null}
-                className={valore === null ? 'is-selected' : undefined} onClick={() => onChange(null)}>
+              <button type="button" className="selettore-beni__voce" aria-pressed={valore === null}
+                onClick={() => onChange(null)}>
                 {voceVuota}
               </button>
             </li>
           )}
           {elenco.map((v) => (
             <li key={`${v.genere}-${v.id}`}>
-              <button type="button" aria-pressed={!!scelta(v)}
-                className={scelta(v) ? 'is-selected' : undefined} onClick={() => onChange(v)}>
+              <button type="button" data-voce className="selettore-beni__voce" aria-pressed={!!scelta(v)}
+                onClick={() => onChange(v)}>
                 {v.genere === 'RAGGRUPPAMENTO' ? (
                   <>
                     {v.percorso || v.etichetta}
-                    <span className="selettore-beni__tipo"> · {etichettaTipo(v.tipo_raggruppamento)}</span>
+                    <span className="selettore-beni__dettaglio">{etichettaTipo(v.tipo_raggruppamento)}</span>
                   </>
                 ) : (
                   <>
                     {v.etichetta}
-                    {v.percorso && <span className="selettore-beni__percorso">{v.percorso}</span>}
+                    {v.percorso && <span className="selettore-beni__dettaglio">{v.percorso}</span>}
                   </>
                 )}
               </button>
             </li>
           ))}
+          {voci && altri && (
+            <li className="selettore-beni__altri">
+              <Button type="button" variant="secondary" size="sm" onClick={carica} disabled={caricando}>
+                {caricando ? 'Caricamento…' : 'Altri risultati'}
+              </Button>
+            </li>
+          )}
         </ul>
-      )}
-      {voci && voci.length === 0 && voceVuota && testo && (
-        <p className="scheda-muted" role="status">Nessun risultato</p>
-      )}
-      {voci && altri && (
-        <button type="button" className="selettore-beni__altri" onClick={carica} disabled={caricando}>
-          {caricando ? 'Caricamento…' : 'Altri risultati'}
-        </button>
       )}
     </div>
   );

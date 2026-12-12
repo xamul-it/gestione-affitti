@@ -453,9 +453,8 @@
   margin-top: var(--space-2);
 }
 
-.immobile-scheda .scelta-ramo select {
-  min-height: 44px;
-  max-width: 100%;
+.immobile-scheda .scelta-ramo .selettore-beni {
+  flex: 1 1 100%;
 }
 
 .immobile-scheda .soggetti-bene__provenienza {
