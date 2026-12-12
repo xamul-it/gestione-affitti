@@ -1,12 +1,15 @@
 /* Preview of "Applica un diritto a tutti i beni" (inside a FormModal, outside the page scopes). */
-.applica-diritto__anteprima {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+.applica-diritto__riepilogo {
+  margin: 0;
+  font-weight: 600;
 }
 
-.applica-diritto__anteprima p {
-  margin: 0;
+.applica-diritto__riepilogo:empty {
+  display: none;
+}
+
+.applica-diritto__riepilogo.is-vuoto {
+  color: var(--color-danger-dark);
 }
 
 .applica-diritto__tabella {
@@ -14,6 +17,11 @@
   overflow: auto;
   border: 1px solid var(--gray-300);
   border-radius: var(--radius-md);
+}
+
+.applica-diritto__tabella:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 
 .applica-diritto__tabella table {

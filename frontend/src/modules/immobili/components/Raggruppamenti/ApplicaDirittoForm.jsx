@@ -33,6 +33,7 @@ export default function ApplicaDirittoForm({ ramoId, nomeRamo, onClose }) {
   const [dataFine, setDataFine] = useState('');
   const [note, setNote] = useState('');
   const [esiti, setEsiti] = useState(null); // null = no preview (or cancelled by a change)
+  const [annullata, setAnnullata] = useState(false);
   const [error, setError] = useState(null);
   const [errQuota, setErrQuota] = useState(null);
   const [manca, setManca] = useState(false);
@@ -53,7 +54,11 @@ export default function ApplicaDirittoForm({ ramoId, nomeRamo, onClose }) {
 
   const conQuota = Boolean(tipi.find((t) => t.codice === tipo)?.ammette_quota);
   // Every change of a field cancels the preview: it has to be redone.
-  const cambia = (setter) => (valore) => { setter(valore); setEsiti(null); };
+  const cambia = (setter) => (valore) => {
+    setter(valore);
+    if (esiti) setAnnullata(true);
+    setEsiti(null);
+  };
 
   const corpo = () => {
     setError(null);
@@ -81,6 +86,7 @@ export default function ApplicaDirittoForm({ ramoId, nomeRamo, onClose }) {
   const anteprima = async (dati) => {
     const r = await raggruppamentiAPI.anteprimaApplica(ramoId, dati);
     setEsiti(r.data.esiti);
+    setAnnullata(false);
   };
 
   const mostra = async (e) => {
@@ -119,6 +125,12 @@ export default function ApplicaDirittoForm({ ramoId, nomeRamo, onClose }) {
 
   const daCreare = esiti ? esiti.filter((x) => x.crea).length : 0;
   const saltati = esiti ? esiti.length - daCreare : 0;
+  let riepilogo = '';
+  if (esiti && daCreare === 0) riepilogo = 'Nessun bene a cui applicare il diritto';
+  else if (esiti) {
+    riepilogo = (daCreare === 1 ? '1 bene riceve il diritto' : `${daCreare} beni ricevono il diritto`)
+      + (saltati > 0 ? `, ${saltati === 1 ? '1 si salta' : `${saltati} si saltano`}` : '');
+  } else if (annullata) riepilogo = 'Anteprima annullata: premi Mostra i beni';
 
   return (
     <FormModal title={`Applica un diritto a tutti i beni · ${nomeRamo}`} onClose={() => onClose(false)}>
@@ -127,10 +139,10 @@ export default function ApplicaDirittoForm({ ramoId, nomeRamo, onClose }) {
           Il diritto si crea su ogni bene del raggruppamento, anche nei sottoraggruppamenti, come se lo
           registrassi bene per bene. Dopo non resta alcun legame col raggruppamento.
         </p>
-        {error && <div className="collegamento-form__errore" role="alert">{error}</div>}
         <div className="collegamento-form__campo">
           <label htmlFor={`${uid}-tipo`}>Diritto</label>
-          <select id={`${uid}-tipo`} value={tipo} onChange={(e) => cambia(setTipo)(e.target.value)}>
+          <select id={`${uid}-tipo`} value={tipo} disabled={!tipi.length} onChange={(e) => cambia(setTipo)(e.target.value)}>
+            {!tipi.length && <option value="">Caricamento…</option>}
             {tipi.map((t) => <option key={t.codice} value={t.codice}>{t.nome}</option>)}
           </select>
         </div>
@@ -162,36 +174,27 @@ export default function ApplicaDirittoForm({ ramoId, nomeRamo, onClose }) {
           <textarea id={`${uid}-note`} rows={2} value={note} onChange={(e) => cambia(setNote)(e.target.value)} />
         </div>
 
-        {esiti && (
-          <section className="applica-diritto__anteprima" aria-live="polite">
-            {daCreare === 0 ? (
-              <p className="collegamento-form__errore-campo">Nessun bene a cui applicare il diritto</p>
-            ) : (
-              <p>
-                {daCreare === 1 ? '1 bene riceve il diritto' : `${daCreare} beni ricevono il diritto`}
-                {saltati > 0 && `, ${saltati === 1 ? '1 si salta' : `${saltati} si saltano`}`}
-              </p>
-            )}
-            {esiti.length > 0 && (
-              <div className="applica-diritto__tabella">
-                <table aria-label="Beni del raggruppamento">
-                  <thead>
-                    <tr><th scope="col">Bene</th><th scope="col">Dove</th><th scope="col">Esito</th></tr>
-                  </thead>
-                  <tbody>
-                    {esiti.map((x) => (
-                      <tr key={x.bene_id} className={x.crea ? undefined : 'is-saltato'}>
-                        <td>{x.codice}</td>
-                        <td>{x.percorso}</td>
-                        <td>{x.crea ? 'Si crea' : `Si salta: ${x.motivo}`}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+        <p className={`applica-diritto__riepilogo${esiti && daCreare === 0 ? ' is-vuoto' : ''}`}
+          role="status" aria-live="polite">{riepilogo}</p>
+        {esiti && esiti.length > 0 && (
+          <div className="applica-diritto__tabella" role="region" aria-label="Beni del raggruppamento" tabIndex={0}>
+            <table>
+              <thead>
+                <tr><th scope="col">Bene</th><th scope="col">Dove</th><th scope="col">Esito</th></tr>
+              </thead>
+              <tbody>
+                {esiti.map((x) => (
+                  <tr key={x.bene_id} className={x.crea ? undefined : 'is-saltato'}>
+                    <td>{x.codice}</td>
+                    <td>{x.percorso}</td>
+                    <td>{x.crea ? 'Si crea' : `Si salta: ${x.motivo}`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
+        {error && <div className="collegamento-form__errore" role="alert">{error}</div>}
 
         <div className="collegamento-form__azioni">
           <Button variant="secondary" type="button" onClick={() => onClose(false)} disabled={lavoro}>Annulla</Button>
@@ -200,7 +203,7 @@ export default function ApplicaDirittoForm({ ramoId, nomeRamo, onClose }) {
               {lavoro ? 'Creazione…' : `Crea ${plurale(daCreare, 'diritto', 'diritti')}`}
             </Button>
           ) : (
-            <Button type="submit" disabled={lavoro}>{lavoro ? 'Calcolo…' : 'Mostra i beni'}</Button>
+            <Button type="submit" disabled={lavoro || !tipo}>{lavoro ? 'Calcolo…' : 'Mostra i beni'}</Button>
           )}
         </div>
       </form>

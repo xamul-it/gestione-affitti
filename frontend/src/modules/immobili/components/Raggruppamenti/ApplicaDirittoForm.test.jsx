@@ -55,7 +55,9 @@ describe('ApplicaDirittoForm', () => {
     const tabella = await screen.findByRole('table');
     expect(within(tabella).getByText('U-1')).toBeInTheDocument();
     expect(within(tabella).getByText('Si salta: Bene non attivo')).toBeInTheDocument();
-    expect(screen.getByText(/2 beni ricevono il diritto, 1 si salta/)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('2 beni ricevono il diritto, 1 si salta');
+    const scorrimento = screen.getByRole('region', { name: 'Beni del raggruppamento' });
+    expect(scorrimento).toHaveAttribute('tabindex', '0');
     expect(relazioniAPI.getTipi).toHaveBeenCalledWith('IMMOBILE', 'diritti_reali');
   });
 
@@ -82,6 +84,7 @@ describe('ApplicaDirittoForm', () => {
     await screen.findByRole('table');
     fireEvent.change(screen.getByLabelText(/Quota/), { target: { value: '1/3' } });
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Anteprima annullata: premi Mostra i beni');
     expect(screen.queryByRole('button', { name: /Crea/ })).not.toBeInTheDocument();
   });
 
@@ -115,5 +118,12 @@ describe('ApplicaDirittoForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mostra i beni' }));
     expect(screen.getByText('Scegli l\'anagrafica')).toBeInTheDocument();
     expect(raggruppamentiAPI.anteprimaApplica).not.toHaveBeenCalled();
+  });
+
+  it('senza tipi caricati non si chiede l\'anteprima', async () => {
+    relazioniAPI.getTipi.mockReturnValue(new Promise(() => {}));
+    apri();
+    expect(screen.getByRole('option', { name: 'Caricamento…' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mostra i beni' })).toBeDisabled();
   });
 });
