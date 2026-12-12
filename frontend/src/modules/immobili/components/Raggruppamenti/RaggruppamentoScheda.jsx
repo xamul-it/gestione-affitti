@@ -14,7 +14,7 @@ import SoggettiSection from '../BeneScheda/SoggettiSection';
 import PercorsoRamo from './PercorsoRamo';
 import RaggruppamentoForm from './RaggruppamentoForm';
 import SceltaRamo from './SceltaRamo';
-import { etichettaTipo } from './rami';
+import { SEPARATORE, etichettaTipo } from './rami';
 import '../BeneScheda/BeneScheda.css';
 import './Raggruppamenti.css';
 
@@ -142,6 +142,7 @@ function Scheda({ ramoId }) {
           label="Raggruppamento superiore"
           vuoto="Nessuno (livello più alto)"
           attuale={ramo.padre_id}
+          attualePercorso={(ramo.percorso || []).slice(0, -1).map((p) => p.nome).join(SEPARATORE)}
           escludiId={ramoId}
           onAnnulla={() => { setSposta(false); spostaRef.current?.focus(); }}
           onConferma={async (padreId) => {

@@ -81,6 +81,8 @@ def test_ape_pronto_con_unita_e_dati(client, unita):
     assert a["dati"]["ep_gl_nren"] == 111.24 and a["dati"]["data_emissione"] == "2021-02-23"
     assert [d["campo"] for d in a["differenze"]] == ["indirizzo"]
     assert a["upload_token"]
+    # The chosen unit travels with the analysis: the page shows it without loading every unit.
+    assert a["unita"]["id"] == unita.id and a["unita"]["codice"] == unita.codice
 
 
 def test_testo_sconosciuto_chiede_il_tipo(client):

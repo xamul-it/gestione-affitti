@@ -20,6 +20,7 @@ import RiepilogoSection from './RiepilogoSection';
 import SoggettiSection from './SoggettiSection';
 import PercorsoRamo from '../Raggruppamenti/PercorsoRamo';
 import SceltaRamo from '../Raggruppamenti/SceltaRamo';
+import { SEPARATORE } from '../Raggruppamenti/rami';
 import './BeneScheda.css';
 
 function Sezione({ id, title, children }) {
@@ -132,6 +133,7 @@ export default function BeneScheda() {
               label="Raggruppamento"
               vuoto="Nessun raggruppamento"
               attuale={ramo.id}
+              attualePercorso={(ramo.percorso || []).map((p) => p.nome).join(SEPARATORE)}
               onAnnulla={() => { setSposta(false); spostaRef.current?.focus(); }}
               onConferma={async (ramoScelto) => {
                 const r = await beniAPI.spostaInRamo(beneId, ramoScelto);

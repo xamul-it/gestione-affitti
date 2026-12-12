@@ -30,7 +30,7 @@ from ..variazioni_catastali import registra_variazioni
 from ..visura import VisuraFormatError
 from ..visura.text import pdf_to_text
 from ..visura_import_service import PERMESSI_IMPORT
-from .abbinamento import CAMPI_CONFRONTO, abbina_unita, differenze
+from .abbinamento import CAMPI_CONFRONTO, candidato, abbina_unita, differenze
 from .lettori import CLASSI_ENERGETICHE, LETTORI, normalizza, riconosci_tipo, spec_per_codice
 from .motore import applica
 
@@ -131,7 +131,7 @@ def analizza_campi(db: Session, tenant_schema: str, permessi: Set[str], *, token
             avvisi.append(MSG_APE_VECCHIO)
     esito = "gia_presente" if _hash(contenuto) in _hash_documenti(db, tenant_schema, unita.id) else "pronto"
     return AnalisiDocumento(esito=esito, messaggio=MSG_DUPLICATO if esito == "gia_presente" else None,
-                            unita_id=unita.id, differenze=differenze(unita, dati), avvisi=avvisi, **base)
+                            unita_id=unita.id, unita=candidato(unita), differenze=differenze(unita, dati), avvisi=avvisi, **base)
 
 
 def _avvia_ocr(db: Session, tenant_schema: str, user_id: int, contenuto: bytes, nome_file: str,

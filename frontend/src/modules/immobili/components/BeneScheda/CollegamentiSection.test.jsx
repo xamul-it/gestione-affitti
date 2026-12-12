@@ -7,7 +7,7 @@ import { beniAPI } from '../../services/immobiliAPI';
 vi.mock('../../services/immobiliAPI', () => ({
   beniAPI: {
     getCollegamenti: vi.fn(), eliminaCollegamento: vi.fn(), aggiornaCollegamento: vi.fn(),
-    creaCollegamento: vi.fn(), getAll: vi.fn(),
+    creaCollegamento: vi.fn(), cerca: vi.fn(),
   },
 }));
 
@@ -75,14 +75,18 @@ describe('CollegamentiSection', () => {
 
   it('nuovo collegamento: scegli, cerca, salva; errore del server', async () => {
     beniAPI.getCollegamenti.mockResolvedValue({ data: { collegamenti: [], avvisi: [] } });
-    beniAPI.getAll.mockResolvedValue({ data: [{ id: 9, codice: 'BOX-1', descrizione: 'Box', tipo_bene: 'UNITA' }] });
+    beniAPI.cerca.mockResolvedValue({ data: { voci: [
+      { genere: 'BENE', id: 5, tipo_bene: 'UNITA', codice: 'APP-A', etichetta: 'APP-A · Casa', percorso: '' },
+      { genere: 'BENE', id: 9, tipo_bene: 'UNITA', codice: 'BOX-1', etichetta: 'BOX-1 · Box', percorso: '' },
+    ], totale: 2, altri: false } });
     beniAPI.creaCollegamento.mockRejectedValueOnce({ response: { status: 400, data: { detail: "'BOX-1' è già pertinenza di 'APP-B'" } } });
     renderSezione();
     fireEvent.click(await screen.findByRole('button', { name: /Collega/ }));
     fireEvent.click(screen.getByLabelText('Aggiungi pertinenza'));
     fireEvent.change(screen.getByLabelText(/Cerca il bene/), { target: { value: 'BOX' } });
     fireEvent.click(await screen.findByRole('button', { name: /BOX-1/ }));
-    expect(beniAPI.getAll).toHaveBeenCalledWith({ q: 'BOX', tipo_bene: 'UNITA' });
+    expect(beniAPI.cerca).toHaveBeenCalledWith(expect.objectContaining({ q: 'BOX', cosa: 'beni', tipoBene: 'UNITA' }));
+    expect(screen.queryByRole('button', { name: /APP-A/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
     expect(await screen.findByRole('alert')).toHaveTextContent("già pertinenza di 'APP-B'");
     expect(beniAPI.creaCollegamento).toHaveBeenCalledWith(5, {
@@ -99,11 +103,11 @@ describe('CollegamentiSection', () => {
 
   it('ricerca senza risultati e salva senza bene scelto', async () => {
     beniAPI.getCollegamenti.mockResolvedValue({ data: { collegamenti: [], avvisi: [] } });
-    beniAPI.getAll.mockResolvedValue({ data: [] });
+    beniAPI.cerca.mockResolvedValue({ data: { voci: [], totale: 0, altri: false } });
     renderSezione();
     fireEvent.click(await screen.findByRole('button', { name: /Collega/ }));
     fireEvent.change(screen.getByLabelText(/Cerca il bene/), { target: { value: 'ZZZ' } });
-    expect(await screen.findByText('Nessun bene trovato')).toBeInTheDocument();
+    expect(await screen.findByText('Nessun risultato')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
     expect(screen.getByText('Scegli il bene da collegare')).toBeInTheDocument();
     expect(screen.getByLabelText(/Cerca il bene/)).toHaveFocus();

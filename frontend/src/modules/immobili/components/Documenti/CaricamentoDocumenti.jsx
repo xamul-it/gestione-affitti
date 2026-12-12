@@ -5,7 +5,8 @@ import FileDropzone from '../../../../core/components/Documenti/FileDropzone';
 import { useToast } from '../../../../core/hooks/useToast';
 import { documentiAPI } from '../../../../services/documentiAPI';
 import { formatApiError } from '../../../../utils/errorHandling';
-import { caricamentoDocumentiAPI, unitaImmobiliariAPI } from '../../services/immobiliAPI';
+import { caricamentoDocumentiAPI } from '../../services/immobiliAPI';
+import SelettoreBeni from '../Selettore/SelettoreBeni';
 import ImportVisuraModal from '../ImportVisura/ImportVisuraModal';
 import './CaricamentoDocumenti.css';
 
@@ -38,9 +39,11 @@ const DA_COMPLETARE = new Set(['pronto', 'scegli_tipo', 'scegli_immobile', 'gia_
 let nextId = 0;
 const numero = (v) => (typeof v === 'number' ? v.toLocaleString('it-IT') : v);
 const data = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('it-IT') : '');
-const etichettaUnita = (u) => `${u.codice} · ${u.indirizzo}, ${u.citta}`;
+const etichettaUnita = (u) => [u.codice, [u.indirizzo, u.citta].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
+// A unit of the analysis (chosen or candidate) as a voce of the shared picker.
+const voceUnita = (u) => ({ genere: 'BENE', id: u.id, tipo_bene: 'UNITA', codice: u.codice, etichetta: etichettaUnita(u), percorso: '' });
 
-function RigaDocumento({ riga, tipi, unita, onAggiorna, onConfermato, onChiudi }) {
+function RigaDocumento({ riga, tipi, onAggiorna, onConfermato, onChiudi }) {
   const toast = useToast();
   const a = riga.analisi;
   const [classe, setClasse] = useState('');
@@ -96,8 +99,7 @@ function RigaDocumento({ riga, tipi, unita, onAggiorna, onConfermato, onChiudi }
   }
 
   const tipoNome = tipi.find((t) => t.codice === a.tipo_codice)?.nome || a.tipo_codice;
-  const unitaScelta = unita.find((u) => u.id === a.unita_id);
-  const scelteUnita = [...(a.candidati || []), ...unita.filter((u) => !(a.candidati || []).some((c) => c.id === u.id))];
+  const unitaScelta = a.unita && a.unita.id === a.unita_id ? a.unita : null;
   const puoConfermare = ['pronto', 'gia_presente'].includes(a.esito) && (a.tipo_codice !== 'APE' || classe)
     && (a.esito !== 'gia_presente' || forza);
 
@@ -114,13 +116,10 @@ function RigaDocumento({ riga, tipi, unita, onAggiorna, onConfermato, onChiudi }
               {tipi.filter((t) => t.codice !== 'VISURA_CATASTALE').map((t) => <option key={t.codice} value={t.codice}>{t.nome}</option>)}
             </select>
           </FormField>
-          <FormField label="Immobile" htmlFor={`unita-${riga.id}`}>
-            <select id={`unita-${riga.id}`} className="doc-input" value={a.unita_id || ''}
-              onChange={(e) => rianalizza({ unita_id: e.target.value ? Number(e.target.value) : null })}>
-              <option value="">Scegli…</option>
-              {scelteUnita.map((u) => <option key={u.id} value={u.id}>{etichettaUnita(u)}</option>)}
-            </select>
-          </FormField>
+          <SelettoreBeni id={`unita-${riga.id}`} label="Immobile" cosa="beni" tipoBene="UNITA"
+            valore={unitaScelta ? voceUnita(unitaScelta) : null}
+            suggeriti={(a.candidati || []).map(voceUnita)}
+            onChange={(v) => rianalizza({ unita_id: v ? v.id : null })} />
         </div>
       )}
       {['pronto', 'gia_presente'].includes(a.esito) && (
@@ -173,14 +172,12 @@ export default function CaricamentoDocumenti({ onCaricato }) {
   const [righe, setRighe] = useState([]);
   const [aperta, setAperta] = useState(null);
   const [tipi, setTipi] = useState([]);
-  const [unita, setUnita] = useState([]);
   const righeRef = useRef(righe);
   righeRef.current = righe;
   const erroriPolling = useRef({});
 
   useEffect(() => {
     documentiAPI.getTipi('IMMOBILE').then((r) => setTipi(r.data || [])).catch(() => setTipi([]));
-    unitaImmobiliariAPI.getAll().then((r) => setUnita(r.data || [])).catch(() => setUnita([]));
   }, []);
 
   const aggiorna = useCallback((id, modifiche) => {
@@ -256,7 +253,7 @@ export default function CaricamentoDocumenti({ onCaricato }) {
                 {/* Kept mounted while closed: a half-done visura import keeps its state. */}
                 {r.esito !== 'salvato' && r.analisi && (
                   <div hidden={aperta !== r.id}>
-                    <RigaDocumento riga={r} tipi={tipi} unita={unita}
+                    <RigaDocumento riga={r} tipi={tipi}
                       onAggiorna={(analisi) => aggiorna(r.id, { analisi, esito: analisi.esito })}
                       onChiudi={() => setAperta(null)}
                       onConfermato={() => { aggiorna(r.id, { esito: 'salvato' }); setAperta(null); onCaricato?.(); }} />

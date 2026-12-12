@@ -16,6 +16,7 @@ class AnalisiDocumento(BaseModel):
     tipo_codice: Optional[str] = None
     messaggio: Optional[str] = None
     unita_id: Optional[int] = None
+    unita: Optional[dict] = None  # the chosen unit, same shape as a candidato
     candidati: List[dict] = Field(default_factory=list)
     dati: dict = Field(default_factory=dict)
     differenze: List[CampoModifica] = Field(default_factory=list)

@@ -5,7 +5,7 @@ import BeneScheda, { RedirectABene } from './BeneScheda';
 import { beniAPI, unitaImmobiliariAPI, terreniAPI, raggruppamentiAPI } from '../../services/immobiliAPI';
 
 vi.mock('../../services/immobiliAPI', () => ({
-  beniAPI: { getById: vi.fn(), spostaInRamo: vi.fn() },
+  beniAPI: { getById: vi.fn(), spostaInRamo: vi.fn(), cerca: vi.fn() },
   unitaImmobiliariAPI: { getById: vi.fn() },
   terreniAPI: { getById: vi.fn() },
   raggruppamentiAPI: { getAll: vi.fn() },
@@ -126,8 +126,10 @@ describe('BeneScheda', () => {
   it('shows the path of its ramo and moves it into another one', async () => {
     beniAPI.getById.mockResolvedValue({ data: { id: 5, tipo_bene: 'UNITA', raggruppamento_id: 2, percorso: [
       { id: 1, nome: 'Complesso Forlì', tipo: 'COMPLESSO' }, { id: 2, nome: 'Edificio A', tipo: 'EDIFICIO' }] } });
-    raggruppamentiAPI.getAll.mockResolvedValue({ data: [{ id: 1, nome: 'Complesso Forlì', figli: [
-      { id: 2, nome: 'Edificio A', figli: [] }, { id: 4, nome: 'Edificio B', figli: [] }] }] });
+    beniAPI.cerca.mockResolvedValue({ data: { voci: [
+      { genere: 'RAGGRUPPAMENTO', id: 1, tipo_raggruppamento: 'COMPLESSO', etichetta: 'Complesso Forlì', percorso: 'Complesso Forlì' },
+      { genere: 'RAGGRUPPAMENTO', id: 4, tipo_raggruppamento: 'EDIFICIO', etichetta: 'Edificio B', percorso: 'Complesso Forlì › Edificio B' },
+    ], totale: 2, altri: false } });
     beniAPI.spostaInRamo.mockResolvedValue({ data: { id: 5, raggruppamento_id: 4, percorso: [] } });
     renderAt('/beni/5');
     const percorso = await screen.findByRole('navigation', { name: 'Percorso del raggruppamento' });
@@ -135,7 +137,9 @@ describe('BeneScheda', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sposta in un raggruppamento' }));
     const scelta = await screen.findByLabelText('Raggruppamento');
     await vi.waitFor(() => expect(scelta).toHaveFocus());
-    fireEvent.change(scelta, { target: { value: '4' } });
+    expect(screen.getByText('Complesso Forlì › Edificio A')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /Complesso Forlì › Edificio B/ }));
+    expect(beniAPI.cerca).toHaveBeenCalledWith(expect.objectContaining({ cosa: 'rami', q: '' }));
     fireEvent.click(screen.getByRole('button', { name: 'Conferma spostamento' }));
     await vi.waitFor(() => expect(beniAPI.spostaInRamo).toHaveBeenCalledWith(5, 4));
   });
@@ -147,7 +151,7 @@ describe('BeneScheda', () => {
   });
 
   it('gives the focus back to the move button when cancelling', async () => {
-    raggruppamentiAPI.getAll.mockResolvedValue({ data: [] });
+    beniAPI.cerca.mockResolvedValue({ data: { voci: [], totale: 0, altri: false } });
     renderAt('/beni/5');
     const sposta = await screen.findByRole('button', { name: 'Sposta in un raggruppamento' });
     fireEvent.click(sposta);

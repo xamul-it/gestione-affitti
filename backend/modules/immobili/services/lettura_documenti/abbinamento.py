@@ -29,7 +29,7 @@ class Abbinamento:
     candidati: List[dict] = field(default_factory=list)
 
 
-def _candidato(u: UnitaImmobiliare) -> dict:
+def candidato(u: UnitaImmobiliare) -> dict:
     return {"id": u.id, "codice": u.codice, "indirizzo": u.indirizzo, "citta": u.citta,
             "foglio": u.foglio, "particella": u.particella, "subalterno": u.subalterno}
 
@@ -60,7 +60,7 @@ def abbina_unita(db: Session, dati: dict) -> Abbinamento:
     if len(esatte) == 1:
         return Abbinamento(esatte[0].id)
     if esatte:
-        return Abbinamento(None, [_candidato(u) for u in esatte[:MAX_CANDIDATI]])
+        return Abbinamento(None, [candidato(u) for u in esatte[:MAX_CANDIDATI]])
 
     candidati: Dict[int, UnitaImmobiliare] = {u.id: u for u in stesso_mappale}
     if dati.get("indirizzo") and citta:
@@ -68,7 +68,7 @@ def abbina_unita(db: Session, dati: dict) -> Abbinamento:
         for u in db.query(UnitaImmobiliare).all():
             if normalize_nome(u.citta) == citta and _indirizzo(u.indirizzo) == chiave:
                 candidati.setdefault(u.id, u)
-    return Abbinamento(None, [_candidato(u) for u in list(candidati.values())[:MAX_CANDIDATI]])
+    return Abbinamento(None, [candidato(u) for u in list(candidati.values())[:MAX_CANDIDATI]])
 
 
 def _uguali(campo: str, attuale, nuovo) -> bool:

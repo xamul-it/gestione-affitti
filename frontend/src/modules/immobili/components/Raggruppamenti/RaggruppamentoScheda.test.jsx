@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import RaggruppamentoScheda from './RaggruppamentoScheda';
-import { raggruppamentiAPI } from '../../services/immobiliAPI';
+import { beniAPI, raggruppamentiAPI } from '../../services/immobiliAPI';
 import { subscribeToToasts } from '../../../../core/hooks/useToast';
 
 vi.mock('../../services/immobiliAPI', () => ({
@@ -10,6 +10,7 @@ vi.mock('../../services/immobiliAPI', () => ({
     getById: vi.fn(), getAll: vi.fn(), update: vi.fn(), sposta: vi.fn(), delete: vi.fn(),
     getRelazioni: vi.fn(), createRelazione: vi.fn(), create: vi.fn(),
   },
+  beniAPI: { cerca: vi.fn() },
 }));
 vi.mock('../../../../core/components/Documenti/DocumentiPanel', () => ({
   default: ({ entityType, entityId, readOnly, onChange }) => (
@@ -52,6 +53,10 @@ describe('RaggruppamentoScheda', () => {
     vi.clearAllMocks();
     raggruppamentiAPI.getById.mockResolvedValue({ data: dettaglio });
     raggruppamentiAPI.getAll.mockResolvedValue({ data: albero });
+    beniAPI.cerca.mockResolvedValue({ data: { voci: [
+      { genere: 'RAGGRUPPAMENTO', id: 1, tipo_raggruppamento: 'COMPLESSO', etichetta: 'Complesso Forlì', percorso: 'Complesso Forlì' },
+      { genere: 'RAGGRUPPAMENTO', id: 4, tipo_raggruppamento: 'EDIFICIO', etichetta: 'Edificio B', percorso: 'Complesso Forlì › Edificio B' },
+    ], totale: 2, altri: false } });
     raggruppamentiAPI.update.mockResolvedValue({ data: { ...dettaglio, attivo: false } });
     raggruppamentiAPI.sposta.mockResolvedValue({ data: dettaglio });
     raggruppamentiAPI.delete.mockResolvedValue({});
@@ -84,10 +89,11 @@ describe('RaggruppamentoScheda', () => {
     renderScheda();
     await screen.findByRole('heading', { name: 'Edificio A', level: 2 });
     fireEvent.click(screen.getByRole('button', { name: 'Sposta' }));
-    const scelta = await screen.findByLabelText('Raggruppamento superiore');
-    const opzioni = Array.from(scelta.querySelectorAll('option')).map((o) => o.textContent);
-    expect(opzioni).toEqual(['Nessuno (livello più alto)', 'Complesso Forlì', 'Complesso Forlì › Edificio B']);
-    fireEvent.change(scelta, { target: { value: '4' } });
+    await screen.findByLabelText('Raggruppamento superiore');
+    expect(screen.getByText('Complesso Forlì', { selector: 'strong' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /Complesso Forlì › Edificio B/ }));
+    expect(beniAPI.cerca).toHaveBeenCalledWith(expect.objectContaining({ cosa: 'rami', escludiRamo: 2 }));
+    expect(screen.getByRole('button', { name: 'Nessuno (livello più alto)' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Conferma spostamento' }));
     await waitFor(() => expect(raggruppamentiAPI.sposta).toHaveBeenCalledWith(2, 4));
   });

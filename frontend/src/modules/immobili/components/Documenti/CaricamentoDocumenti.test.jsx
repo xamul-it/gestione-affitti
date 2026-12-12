@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import CaricamentoDocumenti from './CaricamentoDocumenti';
-import { caricamentoDocumentiAPI, unitaImmobiliariAPI } from '../../services/immobiliAPI';
+import { beniAPI, caricamentoDocumentiAPI } from '../../services/immobiliAPI';
 
 vi.mock('../../services/immobiliAPI', () => ({
   caricamentoDocumentiAPI: { analizza: vi.fn(), stato: vi.fn(), rianalizza: vi.fn(), conferma: vi.fn() },
-  unitaImmobiliariAPI: { getAll: vi.fn() },
+  beniAPI: { cerca: vi.fn() },
 }));
 vi.mock('../../../../services/documentiAPI', () => ({
   documentiAPI: { getTipi: vi.fn(() => Promise.resolve({ data: [
@@ -21,7 +21,7 @@ vi.mock('../ImportVisura/ImportVisuraModal', () => ({
 
 const UNITA = { id: 7, codice: 'TO-1', indirizzo: 'Via Po 1', citta: 'Torino' };
 const PRONTO = {
-  upload_token: 't'.repeat(32), nome_file: 'ape.pdf', esito: 'pronto', tipo_codice: 'APE', unita_id: 7,
+  upload_token: 't'.repeat(32), nome_file: 'ape.pdf', esito: 'pronto', tipo_codice: 'APE', unita_id: 7, unita: UNITA,
   candidati: [], dati: { ep_gl_nren: 111.24, data_emissione: '2021-02-23' }, avvisi: [],
   differenze: [
     { campo: 'indirizzo', attuale: 'Via Po 1', nuovo: 'VIA PO n.3', selezionato: true },
@@ -38,7 +38,9 @@ const trascina = (files) => fireEvent.change(screen.getByLabelText('File del doc
 
 beforeEach(() => {
   vi.clearAllMocks();
-  unitaImmobiliariAPI.getAll.mockResolvedValue({ data: [UNITA] });
+  beniAPI.cerca.mockResolvedValue({ data: { voci: [
+    { genere: 'BENE', id: 11, tipo_bene: 'UNITA', codice: 'MI-1', etichetta: 'MI-1 · Via Dante 2', percorso: '' },
+  ], totale: 1, altri: false } });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -71,6 +73,35 @@ describe('CaricamentoDocumenti', () => {
     fireEvent.change(await screen.findByLabelText('Tipo di documento'), { target: { value: 'AGIBILITA' } });
     await waitFor(() => expect(caricamentoDocumentiAPI.rianalizza).toHaveBeenCalledWith(
       { upload_token: PRONTO.upload_token, tipo_codice: 'AGIBILITA', unita_id: null }));
+  });
+
+  it('i candidati compaiono come suggeriti e la scelta rianalizza con unita_id', async () => {
+    const candidato = { id: 8, codice: 'TO-2', indirizzo: 'Via Po 3', citta: 'Torino', foglio: '1', particella: '2', subalterno: '3' };
+    caricamentoDocumentiAPI.analizza.mockResolvedValue({ data: { ...PRONTO, esito: 'scegli_immobile', unita_id: null,
+      unita: null, candidati: [candidato], differenze: [], messaggio: "Scegli l'immobile" } });
+    caricamentoDocumentiAPI.rianalizza.mockResolvedValue({ data: { ...PRONTO, unita_id: 8, unita: candidato } });
+    render(<CaricamentoDocumenti />);
+    trascina([file('ape.pdf')]);
+    await apri(/ape\.pdf/);
+    fireEvent.click(await screen.findByRole('button', { name: /TO-2 · Via Po 3, Torino/ }));
+    await waitFor(() => expect(caricamentoDocumentiAPI.rianalizza).toHaveBeenCalledWith(
+      { upload_token: PRONTO.upload_token, tipo_codice: 'APE', unita_id: 8 }));
+    expect(beniAPI.cerca).not.toHaveBeenCalled();
+    expect(await screen.findByText('TO-2 · Via Po 3, Torino', { selector: 'dd' })).toBeInTheDocument();
+  });
+
+  it('la ricerca dell\'immobile propone solo unità', async () => {
+    caricamentoDocumentiAPI.analizza.mockResolvedValue({ data: { ...PRONTO, esito: 'scegli_immobile', unita_id: null,
+      unita: null, candidati: [], differenze: [] } });
+    caricamentoDocumentiAPI.rianalizza.mockResolvedValue({ data: PRONTO });
+    render(<CaricamentoDocumenti />);
+    trascina([file('ape.pdf')]);
+    await apri(/ape\.pdf/);
+    fireEvent.change(await screen.findByLabelText('Immobile'), { target: { value: 'mi' } });
+    fireEvent.click(await screen.findByRole('button', { name: /MI-1/ }));
+    expect(beniAPI.cerca).toHaveBeenCalledWith(expect.objectContaining({ q: 'mi', cosa: 'beni', tipoBene: 'UNITA' }));
+    await waitFor(() => expect(caricamentoDocumentiAPI.rianalizza).toHaveBeenCalledWith(
+      { upload_token: PRONTO.upload_token, tipo_codice: 'APE', unita_id: 11 }));
   });
 
   it('scartato mostra il messaggio e nessun pulsante conferma', async () => {
