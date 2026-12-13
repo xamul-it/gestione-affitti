@@ -1,6 +1,9 @@
 # Costi e ricavi dei beni: registro in immobili, calcoli nei moduli — design
 
-Data: 2026-11-12 · Stato: bozza da approvare. Impostazione decisa con
+Data: 2026-11-12 · Stato: bozza, **collocazione superata il 2026-12-13**: il registro
+non va in immobili ma nel nuovo modulo `contabilita`
+(`2026-12-13-architettura-economica-design.md`); i contenuti (voci, nature,
+quote, riaddebiti, `registra_calcolato`) restano la base della sua spec. Impostazione decisa con
 l'utente il 2026-11-12: "in immobili c'è la struttura dei costi e ricavi ma
 non calcola; si possono inserire a mano e altri moduli calcolano (IMU, TARI…)
 e iniettano i valori aggiungendo le scadenze".
