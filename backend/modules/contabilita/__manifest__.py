@@ -9,7 +9,7 @@ the other modules (contract in app.core.platform_services.obbligazioni); no modu
 manifest = {
     "name": "Contabilità",
     "technical_name": "contabilita",
-    "version": "2026121402",
+    "version": "2026121403",
     "module_short_code": "cont",
     "schema_target": "tenant",
     "migrations_path": "migrations/versions",

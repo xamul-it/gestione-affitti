@@ -62,3 +62,19 @@ def test_bene_con_partite_non_si_elimina(db_session):
     assert e.value.status_code == 409
     assert "Contabilità" in e.value.detail
     assert db_session.get(UnitaImmobiliare, u.id) is not None
+
+
+def test_bene_con_sole_spese_non_pagate_si_elimina(db_session):
+    from immobili.models import UnitaImmobiliare
+    from immobili.routes.immobili import delete_unita_immobiliare
+    from contabilita.services.voci import sincronizza_voci
+
+    sincronizza_voci(db_session, T)
+    u = unita(db_session)
+    spesa = create_spesa_ricorrente(SpesaRicorrenteCreate(
+        bene_id=u.id, tipo_spesa="TARI", responsabile="PROPRIETARIO", periodo="2026", importo="200.00",
+        data_scadenza="2026-12-16"), db=db_session, current_user=ADMIN)
+    p = db_session.query(Partita).filter(Partita.chiave_origine == f"immobili:spesa_ricorrente:{spesa.id}").one()
+    delete_unita_immobiliare(u.id, db=db_session, current_user=ADMIN)
+    assert db_session.get(UnitaImmobiliare, u.id) is None
+    assert p.stato == "ANNULLATA"

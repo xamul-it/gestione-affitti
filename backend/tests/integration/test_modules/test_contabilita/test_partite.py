@@ -110,3 +110,9 @@ def test_modifica_partita_da_modulo_segna_a_mano(db_session):
     p = partite.crea_partita(db_session, _dati(), user_id=1, origine="MODULO", chiave_origine="finto:x:1")
     partite.aggiorna_partita(db_session, p, _dati(importo=Decimal("900.00")), user_id=1)
     assert p.modificata_a_mano is True
+
+
+def test_bene_inesistente_404(db_session):
+    with pytest.raises(partite.ErrorePartita) as e:
+        partite.crea_partita(db_session, _dati(beni=[{"bene_id": 999999999}]), user_id=1)
+    assert e.value.status == 404

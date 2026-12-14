@@ -47,41 +47,54 @@ def _firma_descrittiva(p) -> tuple:
             p.controparte_soggetto_id, p.controparte_testo)
 
 
-def _firma_importi(beni, importo, quote) -> tuple:
-    return (Decimal(importo).quantize(CENT), tuple(sorted((b, Decimal(i).quantize(CENT)) for b, i in beni)),
-            None if quote is None else tuple(sorted(quote)))
-
-
-def _uguale(db: Session, p: Partita, o: Obbligazione) -> bool:
+def _differenze(db: Session, p: Partita, o: Obbligazione) -> tuple:
+    """(amount differs, anything else differs) between a partita and the obligation of its module."""
     d = _dati(db, o)
+    importo_diverso = Decimal(p.importo) != d.importo
     quote_o = _quote_modulo(o)
-    quote_p = None if quote_o is None else [(q.soggetto_id, q.ruolo, Fraction(q.numeratore, q.denominatore))
-                                            for q in p.quote]
-    return (_firma_descrittiva(p) == _firma_descrittiva(d)
-            and _firma_importi([(b.bene_id, b.importo) for b in p.beni], p.importo, quote_p)
-            == _firma_importi([(b.bene_id, b.importo) for b in d.beni], d.importo, quote_o)
-            and p.link_origine == o.link and p.scadenza_propria == o.scadenza_propria
-            and not p.annullata and p.differenza_origine is None)
+    quote_p = None if quote_o is None else sorted((q.soggetto_id, q.ruolo, Fraction(q.numeratore, q.denominatore))
+                                                  for q in p.quote)
+    beni_p = sorted((b.bene_id, Decimal(b.importo)) for b in p.beni)
+    beni_o = sorted((b.bene_id, b.importo) for b in d.beni)
+    beni_diversi = ([b for b, _ in beni_p] != [b for b, _ in beni_o]
+                    or (not importo_diverso and beni_p != beni_o))
+    altro = (_firma_descrittiva(p) != _firma_descrittiva(d) or beni_diversi
+             or (quote_o is not None and quote_p != sorted(quote_o)) or p.scadenza_propria != o.scadenza_propria)
+    return importo_diverso, altro
 
 
 def _applica_tutto(db: Session, p: Partita, o: Obbligazione, user_id: Optional[int]) -> None:
     d = _dati(db, o)
     p.annullata = False
-    p.link_origine, p.scadenza_propria, p.differenza_origine = o.link, o.scadenza_propria, None
+    p.link_origine, p.scadenza_propria = o.link, o.scadenza_propria
+    p.differenza_origine, p.dati_origine_diversi = None, False
     partite._applica(db, p, d)
     partite.imposta_quote(db, p, _quote_modulo(o))
     partite.ricalcola_stato(db, p, user_id)
 
 
-def _applica_descrittivi(db: Session, p: Partita, o: Obbligazione, user_id: Optional[int]) -> None:
-    d = _dati(db, o)
-    for campo in ("direzione", "voce_codice", "descrizione", "data_scadenza", "competenza_dal", "competenza_al",
-                  "controparte_soggetto_id", "controparte_testo"):
-        setattr(p, campo, getattr(d, campo))
+def _segnala(db: Session, p: Partita, o: Obbligazione, importo_diverso: bool, altro: bool) -> bool:
+    """A partita paid in part or edited by hand is never overwritten (spec §2): what the module
+    proposes is kept aside until someone accepts it. True when something changed."""
+    prima = (p.differenza_origine, p.dati_origine_diversi, p.link_origine)
+    p.differenza_origine = Decimal(o.importo).quantize(CENT) if importo_diverso else None
+    p.dati_origine_diversi = altro
     p.link_origine = o.link
-    p.differenza_origine = None if d.importo == Decimal(p.importo) else d.importo
     db.flush()
-    partite.aggiorna_scadenza(db, p, user_id)
+    return prima != (p.differenza_origine, p.dati_origine_diversi, p.link_origine)
+
+
+def _annulla_da_modulo(db: Session, p: Partita, user_id: Optional[int]) -> str:
+    if p.annullata:
+        return "nessuna"
+    if not partite.ha_abbinamenti(db, p):
+        partite.annulla_partita(db, p, user_id, "Annullata dal modulo", dal_modulo=True)
+        return "aggiornata"
+    if NOTA_ANNULLATA in (p.note or ""):
+        return "nessuna"
+    p.note = f"{p.note}\n{NOTA_ANNULLATA}" if p.note else NOTA_ANNULLATA
+    db.flush()
+    return "aggiornata"
 
 
 def _ricevi(db: Session, tenant_schema: Optional[str], chiave: str, user_id: Optional[int]) -> str:
@@ -95,26 +108,18 @@ def _ricevi(db: Session, tenant_schema: Optional[str], chiave: str, user_id: Opt
         partite.crea_partita(db, _dati(db, o), user_id, origine="MODULO", chiave_origine=chiave, link_origine=o.link,
                              quote_modulo=_quote_modulo(o), scadenza_propria=o.scadenza_propria)
         return "creata"
-    libera = not partite.ha_abbinamenti(db, p) and not p.modificata_a_mano
     if o.annullata:
-        if p.annullata:
-            return "nessuna"
-        if libera or not partite.ha_abbinamenti(db, p):
-            partite.annulla_partita(db, p, user_id, "Annullata dal modulo")
-            return "aggiornata"
-        if NOTA_ANNULLATA in (p.note or ""):
-            return "nessuna"
-        p.note = f"{p.note}\n{NOTA_ANNULLATA}" if p.note else NOTA_ANNULLATA
-        db.flush()
-        return "aggiornata"
-    if _uguale(db, p, o):
-        return "nessuna"
+        return _annulla_da_modulo(db, p, user_id)
+    if p.annullata and p.modificata_a_mano:
+        return "nessuna"  # annulled by hand: the module no longer updates it
+    importo_diverso, altro = _differenze(db, p, o)
+    libera = not partite.ha_abbinamenti(db, p) and not p.modificata_a_mano
     if libera:
+        if not importo_diverso and not altro and not p.annullata and p.link_origine == o.link:
+            return "nessuna"
         _applica_tutto(db, p, o, user_id)
         return "aggiornata"
-    prima = (_firma_descrittiva(p), p.link_origine, p.differenza_origine)
-    _applica_descrittivi(db, p, o, user_id)
-    return "nessuna" if prima == (_firma_descrittiva(p), p.link_origine, p.differenza_origine) else "aggiornata"
+    return "aggiornata" if _segnala(db, p, o, importo_diverso, altro) else "nessuna"
 
 
 def ricevi(db: Session, tenant_schema: Optional[str], chiave: str) -> None:
@@ -126,7 +131,7 @@ def accetta_differenza(db: Session, tenant_schema: Optional[str], partita: Parti
                        user_id: Optional[int]) -> Partita:
     """Takes the module's current data for a partita kept apart (paid in part or edited by hand).
     Shares edited by hand stay; 409 when the new amount is below what is already matched."""
-    if partita.differenza_origine is None:
+    if partita.differenza_origine is None and not partita.dati_origine_diversi:
         return partita
     o = obbligazioni.leggi(db, tenant_schema, partita.chiave_origine) if partita.chiave_origine else None
     if o is None or o.annullata:
@@ -134,7 +139,8 @@ def accetta_differenza(db: Session, tenant_schema: Optional[str], partita: Parti
     if Decimal(o.importo) < partite.pagato(db, partita):
         raise partite.ErrorePartita("Il nuovo importo è minore di quanto già incassato o pagato", 409)
     d = _dati(db, o)
-    partita.link_origine, partita.differenza_origine = o.link, None
+    partita.link_origine, partita.scadenza_propria = o.link, o.scadenza_propria
+    partita.differenza_origine, partita.dati_origine_diversi = None, False
     partite._applica(db, partita, d)
     partite.imposta_quote(db, partita, None if any(q.manuale for q in partita.quote) else _quote_modulo(o))
     partite.ricalcola_stato(db, partita, user_id)
@@ -149,12 +155,12 @@ def _importa_pagamento(db: Session, tenant_schema, o: Obbligazione, report: dict
     if o.pagato_importo and o.pagato_importo > 0 and pagato == 0:
         importo = Decimal(o.pagato_importo).quantize(CENT)
         movimenti.registra(db, conti.conto_tecnico(db).id, o.pagato_il or o.data_scadenza or date.today(), importo,
-                           f"Pagamento registrato nel modulo: {p.descrizione}"[:300],
+                           "Pagamento segnato nel modulo prima della contabilità",
                            [(p.id, min(importo, partite.residuo(db, p)))], user_id)
         report["pagamenti_importati"] += 1
     elif o.pagato_importo and pagato and Decimal(o.pagato_importo).quantize(CENT) != pagato:
         report["conflitti"].append(o.chiave)
-    elif pagato and not o.pagato_importo:
+    elif p.stato == "PAGATA" and not o.pagato_importo:
         # contabilita prevails (spec, choice 9): the module learns again what is paid.
         obbligazioni.esito(db, tenant_schema, obbligazioni.Esito(o.chiave, p.stato, pagato,
                                                                  partite._ultimo_pagamento(db, p)))
@@ -175,4 +181,11 @@ def riallinea(db: Session, tenant_schema: Optional[str], user_id: Optional[int])
         for o in elenco:
             if not o.annullata:
                 _importa_pagamento(db, tenant_schema, o, report, user_id)
+        # Partite whose obligation is gone (deleted while contabilita was off): annulled, or flagged.
+        presenti = {o.chiave for o in elenco}
+        orfane = (db.query(Partita).filter(Partita.origine == "MODULO", Partita.annullata.is_(False),
+                                           Partita.chiave_origine.startswith(f"{modulo}:", autoescape=True)).all())
+        for p in orfane:
+            if p.chiave_origine not in presenti and _annulla_da_modulo(db, p, user_id) == "aggiornata":
+                report["aggiornate"] += 1
     return report

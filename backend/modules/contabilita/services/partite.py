@@ -88,6 +88,12 @@ def _applica(db: Session, partita: Partita, dati) -> None:
         if db.get(Voce, dati.voce_codice) is None:
             raise ErrorePartita(f"Voce sconosciuta: {dati.voce_codice}")
     beni = _beni(dati)
+    if beni:
+        from immobili.models import Bene
+        with db.no_autoflush:
+            trovati = {r[0] for r in db.query(Bene.id).filter(Bene.id.in_([b for b, _ in beni]))}
+        if len(trovati) != len(beni):
+            raise ErrorePartita("Bene non trovato", 404)
     for campo in ("direzione", "voce_codice", "descrizione", "data_scadenza", "competenza_dal", "competenza_al",
                   "controparte_soggetto_id", "controparte_testo", "note", "documento_id"):
         setattr(partita, campo, getattr(dati, campo))
@@ -185,10 +191,18 @@ def ha_abbinamenti(db: Session, partita: Partita) -> bool:
     return db.query(Abbinamento.id).filter(Abbinamento.partita_id == partita.id).first() is not None
 
 
-def annulla_partita(db: Session, partita: Partita, user_id: Optional[int], nota: str) -> Partita:
+def annulla_partita(db: Session, partita: Partita, user_id: Optional[int], nota: str,
+                    dal_modulo: bool = False) -> Partita:
+    """Annul a partita without matches. Annulled by hand, a partita from a module stays annulled
+    (the module no longer updates it); annulled by its module (its object is gone), it lets go of
+    its beni, so that a bene with only such partite can be deleted."""
     if ha_abbinamenti(db, partita):
         raise ErrorePartita("La partita ha incassi o pagamenti abbinati: toglili prima di annullarla", 409)
     partita.annullata = True
+    if dal_modulo:
+        partita.beni.clear()
+    elif partita.origine == "MODULO":
+        partita.modificata_a_mano = True
     if nota:
         partita.note = f"{partita.note}\n{nota}" if partita.note else nota
     ricalcola_stato(db, partita, user_id)

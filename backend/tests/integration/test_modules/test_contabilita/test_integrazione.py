@@ -93,7 +93,8 @@ def test_importo_cambiato_su_partita_pagata_salva_differenza(db_session):
     movimenti.registra(db_session, _conto(db_session).id, date(2026, 1, 7), Decimal("300"), "b", [(p.id, Decimal("300"))], 1)
     _cambia(importo=Decimal("412.00"), descrizione="Canone ricalcolato")
     integrazione.ricevi(db_session, T, "finto:rata:1")
-    assert (p.importo, p.differenza_origine, p.descrizione) == (Decimal("500.00"), Decimal("412.00"), "Canone ricalcolato")
+    assert (p.importo, p.differenza_origine, p.descrizione) == (Decimal("500.00"), Decimal("412.00"), "Canone gennaio")
+    assert p.dati_origine_diversi is True
 
 
 def test_modificata_a_mano_salva_differenza(db_session):
@@ -160,7 +161,10 @@ def test_riallinea_importa_pagamento_semplice(db_session):
     _obbl(pagato_importo=Decimal("100.00"), importo=Decimal("100.00"), pagato_il=date(2026, 1, 3))
     integrazione.riallinea(db_session, T, 1)
     p = _partita(db_session)
-    m = db_session.query(Movimento).join(Conto).filter(Conto.tecnico.is_(True), Movimento.descrizione.contains("Canone gennaio")).one()
+    from contabilita.models import Abbinamento
+    m = db_session.query(Movimento).join(Abbinamento, Abbinamento.movimento_id == Movimento.id) \
+        .filter(Abbinamento.partita_id == p.id).one()
+    assert m.conto_id == db_session.query(Conto.id).filter(Conto.tecnico.is_(True)).order_by(Conto.id).first()[0]
     assert (m.importo, m.data, p.stato) == (Decimal("100.00"), date(2026, 1, 3), "PAGATA")
     assert ESITI[-1].stato == "PAGATA"
 
@@ -181,3 +185,83 @@ def test_scadenza_propria_non_duplicata(db_session):
     integrazione.ricevi(db_session, T, "finto:rata:1")
     p = _partita(db_session)
     assert p.scadenza_propria is True and p.scadenza_id is None
+
+
+def test_modificata_a_mano_non_sovrascrive_descrizione(db_session):
+    from contabilita.schemas.partite import PartitaIn
+    _obbl()
+    integrazione.ricevi(db_session, T, "finto:rata:1")
+    p = _partita(db_session)
+    partite.aggiorna_partita(db_session, p, PartitaIn(direzione="ENTRATA", voce_codice="CANONE_LOCAZIONE",
+                                                      descrizione="Scritta da me", importo=Decimal("500.00"),
+                                                      data_scadenza=date(2026, 1, 20)), 1)
+    _cambia(descrizione="Canone dal modulo", data_scadenza=date(2026, 1, 8))
+    integrazione.ricevi(db_session, T, "finto:rata:1")
+    integrazione.riallinea(db_session, T, 1)
+    assert (p.descrizione, p.data_scadenza, p.importo) == ("Scritta da me", date(2026, 1, 20), Decimal("500.00"))
+    assert p.dati_origine_diversi is True and p.differenza_origine is None
+    integrazione.accetta_differenza(db_session, T, p, 1)
+    assert (p.descrizione, p.data_scadenza, p.dati_origine_diversi) == ("Canone dal modulo", date(2026, 1, 8), False)
+
+
+def test_cambio_bene_su_partita_pagata_segnalato(db_session):
+    a, b = unita(db_session), unita(db_session)
+    _obbl(beni=(BeneImporto(a.id, Decimal("500.00")),))
+    integrazione.ricevi(db_session, T, "finto:rata:1")
+    p = _partita(db_session)
+    movimenti.registra(db_session, _conto(db_session).id, date(2026, 1, 7), Decimal("100"), "b", [(p.id, Decimal("100"))], 1)
+    _cambia(beni=(BeneImporto(b.id, Decimal("500.00")),))
+    integrazione.ricevi(db_session, T, "finto:rata:1")
+    assert [x.bene_id for x in p.beni] == [a.id] and p.dati_origine_diversi is True
+    integrazione.accetta_differenza(db_session, T, p, 1)
+    assert [x.bene_id for x in p.beni] == [b.id] and p.stato == "PARZIALE"
+
+
+def test_modulo_torna_uguale_toglie_il_segnale(db_session):
+    _obbl()
+    integrazione.ricevi(db_session, T, "finto:rata:1")
+    p = _partita(db_session)
+    movimenti.registra(db_session, _conto(db_session).id, date(2026, 1, 7), Decimal("100"), "b", [(p.id, Decimal("100"))], 1)
+    _cambia(importo=Decimal("450.00"))
+    integrazione.ricevi(db_session, T, "finto:rata:1")
+    assert p.differenza_origine == Decimal("450.00")
+    _cambia(importo=Decimal("500.00"))
+    integrazione.ricevi(db_session, T, "finto:rata:1")
+    assert (p.differenza_origine, p.dati_origine_diversi) == (None, False)
+
+
+def test_riallinea_annulla_partite_di_obbligazioni_sparite(db_session):
+    _obbl()
+    _obbl("finto:rata:2")
+    integrazione.riallinea(db_session, T, 1)
+    del OBBL["finto:rata:2"]
+    integrazione.riallinea(db_session, T, 1)
+    assert _partita(db_session, "finto:rata:2").stato == "ANNULLATA"
+    assert _partita(db_session).stato == "APERTA"
+
+
+def test_annullata_a_mano_non_riaperta(db_session):
+    _obbl()
+    integrazione.ricevi(db_session, T, "finto:rata:1")
+    p = _partita(db_session)
+    partite.annulla_partita(db_session, p, 1, "doppione")
+    _cambia(descrizione="Canone gennaio bis")
+    integrazione.riallinea(db_session, T, 1)
+    assert p.stato == "ANNULLATA"
+
+
+def test_annullata_dal_modulo_libera_il_bene(db_session):
+    u = unita(db_session)
+    _obbl(beni=(BeneImporto(u.id, Decimal("500.00")),))
+    integrazione.ricevi(db_session, T, "finto:rata:1")
+    _cambia(annullata=True)
+    integrazione.ricevi(db_session, T, "finto:rata:1")
+    p = _partita(db_session)
+    assert p.stato == "ANNULLATA" and p.beni == []
+
+
+def test_pagamento_importato_non_cita_la_partita(db_session):
+    _obbl(descrizione="Canone segreto", pagato_importo=Decimal("500.00"), pagato_il=date(2026, 1, 3))
+    integrazione.riallinea(db_session, T, 1)
+    m = db_session.query(Movimento).join(Conto).filter(Conto.tecnico.is_(True)).order_by(Movimento.id.desc()).first()
+    assert "segreto" not in m.descrizione

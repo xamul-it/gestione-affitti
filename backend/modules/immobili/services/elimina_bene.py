@@ -19,10 +19,12 @@ from app.core.platform_services.documento_service import DocumentoService
 from app.core.platform_services.relazione_service import RelazioneService
 from app.core.platform_services.scadenze_collegate import APERTE, chiudi, utente_sistema
 
-from ..models import Bene
+from .. import economia
+from ..models import Bene, SpesaRicorrenteImmobile
 
 ENTITY_TYPE = "IMMOBILE"
-MESSAGGIO_IN_USO = "Il bene è usato da altri moduli (per esempio partite di Contabilità): non si può eliminare"
+MESSAGGIO_IN_USO = ("Il bene ha partite in Contabilità con incassi o pagamenti, o inserite a mano: "
+                    "non si può eliminare")
 
 
 class BeneInUso(ValueError):
@@ -47,6 +49,13 @@ def elimina_bene(db: Session, bene: Bene, user_id: Optional[int]) -> None:
         Scadenza.stato.in_(APERTE),
     ).all():
         chiudi(db, scadenza_id, StatoScadenza.CANCELLATA, f"Bene {bene_id} eliminato", utente)
+
+    # Recurring expenses go with the bene: deleted one by one so that the gestore of the economic
+    # obligations (contabilita) annuls their unpaid partite, which then no longer hold the bene.
+    for spesa in db.query(SpesaRicorrenteImmobile).filter(SpesaRicorrenteImmobile.bene_id == bene_id).all():
+        db.delete(spesa)
+        db.flush()
+        economia.avvisa(db, spesa)
 
     try:
         with db.begin_nested():

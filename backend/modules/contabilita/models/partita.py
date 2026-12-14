@@ -31,7 +31,8 @@ class Partita(Base):
     chiave_origine = Column(String(200), nullable=True, unique=True)
     link_origine = Column(String(300), nullable=True)
     modificata_a_mano = Column(Boolean, nullable=False, default=False, server_default="false")
-    differenza_origine = Column(Numeric(12, 2), nullable=True)
+    differenza_origine = Column(Numeric(12, 2), nullable=True)  # amount proposed by the module, if different
+    dati_origine_diversi = Column(Boolean, nullable=False, default=False, server_default="false")
     annullata = Column(Boolean, nullable=False, default=False, server_default="false")
     stato = Column(String(10), nullable=False, default="APERTA", server_default="APERTA", index=True)
     quote_da_completare = Column(Boolean, nullable=False, default=False, server_default="false")

@@ -34,10 +34,11 @@ router = APIRouter(prefix="/spese-ricorrenti", tags=["spese-ricorrenti"])
 
 
 def _con_gestore(db: Session, spese):
-    """Every response says which module records the payment (None: "paid" is edited here)."""
+    """Every response says which module records the payment (None: "paid" is edited here).
+    Only the expenses on a bene are obligations: the condominium ones keep their own flag."""
     gestore = economia.gestore(db)
     for s in spese:
-        s.pagamento_gestito_da = gestore
+        s.pagamento_gestito_da = gestore if s.bene_id else None
     return spese
 
 

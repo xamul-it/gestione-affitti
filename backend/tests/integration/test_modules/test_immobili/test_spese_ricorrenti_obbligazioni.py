@@ -127,3 +127,13 @@ def test_cancellazione_annulla(db_session, senza_gestore, unita):
     delete_spesa_ricorrente(s.id, db=db_session, current_user=ADMIN)
     o = obbligazioni.leggi(db_session, T, chiave)
     assert o.annullata is True and o.importo == Decimal("0")
+
+
+def test_spesa_condominio_con_gestore_si_segna_pagata(db_session, gestore_finto):
+    c = Condominio(codice="OBBL-COND-2", nome="Condominio obbl 2", indirizzo="Via C 2", citta="Bologna")
+    db_session.add(c)
+    db_session.flush()
+    s = _crea(db_session, condominio_id=c.id, tipo="CONDOMINIO")
+    assert s.pagamento_gestito_da is None
+    s = segna_pagato(s.id, SegnaPagatoRequest(data_pagamento=date(2026, 6, 10)), db=db_session, current_user=ADMIN)
+    assert s.pagato is True and s.pagamento_gestito_da is None
