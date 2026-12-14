@@ -70,8 +70,10 @@ lo mostra in sola lettura.
   non visibile né si elimina un movimento che la paga (404); nell'elenco dei
   movimenti un abbinamento su una partita non visibile mostra solo l'importo.
   Conti e movimenti si vedono con `contabilita.view`.
-- **Un bene con partite non si elimina** (vincolo sul database): immobili
-  risponde 409.
+- **Eliminare un bene**: immobili cancella prima le sue spese ricorrenti
+  passando dal gestore, così le loro partite non pagate si annullano e
+  lasciano il bene; restano a bloccare (409) solo le partite con incassi o
+  pagamenti e quelle inserite a mano (vincolo sul database).
 
 ## 4. Gestore delle obbligazioni dei moduli
 
@@ -80,17 +82,22 @@ lo mostra in sola lettura.
 - Ogni avviso (`obbligazioni.cambiata`) rilegge l'obbligazione dal modulo e
   la confronta **sui dati** con la partita (niente numero di versione):
   uguali → niente; partita libera (nessun abbinamento, mai modificata a mano)
-  → aggiornata; altrimenti l'importo nuovo resta in `differenza_origine`
-  ("il modulo indica 412 €, registrati 400 €") e si applica con **Accetta**
-  (409 se il nuovo importo è minore del già pagato). Le voci sconosciute
-  diventano ALTRO_COSTO / ALTRO_RICAVO.
-- Obbligazione annullata: la partita libera si annulla; con abbinamenti resta
-  e riceve la nota "Annullata dal modulo: verificare" (una volta).
+  → aggiornata; altrimenti **non si sovrascrive nulla**: l'importo nuovo resta
+  in `differenza_origine`, gli altri dati diversi (beni, date, descrizione,
+  quote) accendono `dati_origine_diversi` (migrazione `2026121403`), e tutto
+  si applica con **Accetta** (409 se il nuovo importo è minore del già
+  pagato). Se il modulo torna ai dati della partita, i segnali si spengono.
+  Le voci sconosciute diventano ALTRO_COSTO / ALTRO_RICAVO.
+- Obbligazione annullata: la partita senza abbinamenti si annulla e lascia i
+  suoi beni; con abbinamenti resta e riceve la nota "Annullata dal modulo:
+  verificare" (una volta). Una partita di modulo annullata a mano resta
+  annullata (il modulo non la aggiorna più).
 - Ogni cambio di stato (e ogni ricalcolo di una partita parziale) torna al
   modulo con `obbligazioni.esito`.
-- **Riallinea** (all'installazione del modulo e dal pulsante in Partite,
-  `contabilita.edit`): crea o aggiorna le partite di tutte le obbligazioni dei
-  moduli attivi; i pagamenti semplici già segnati nei moduli diventano
+- **Riallinea** (all'installazione del modulo e dal pulsante "Aggiorna dai
+  moduli" in Partite, `contabilita.edit`): crea o aggiorna le partite di tutte
+  le obbligazioni dei moduli attivi, annulla quelle la cui obbligazione non
+  esiste più (cancellata mentre la contabilità era spenta); i pagamenti semplici già segnati nei moduli diventano
   movimenti sul conto tecnico **"Pagamenti registrati prima della
   contabilità"** (da riassegnare a mano); se la partita ha già abbinamenti di
   importo diverso la chiave finisce tra i conflitti e non si tocca nulla; se
@@ -102,17 +109,20 @@ lo mostra in sola lettura.
 - **Partite** (`/contabilita/partite`): filtri (stato, entrate/uscite, anno di
   competenza, solo in ritardo, quote da completare; `?bene_id=` dalla scheda
   del bene), totali da incassare e da pagare, segnali "In ritardo", "Quote da
-  completare", differenza dal modulo con Accetta, "Nuova partita",
-  "Registra incasso/pagamento" sulle partite scelte (stessa direzione),
-  "Riallinea".
+  completare", differenze dal modulo di origine con "Accetta", "Nuova
+  partita", "Registra incasso/pagamento" sulle partite scelte (stessa
+  direzione), "Aggiorna dai moduli". Stati a video: Da saldare, Saldata in
+  parte, Saldata, Annullata. Su telefono le righe diventano schede.
 - **Conti** (`/contabilita/conti`) e scheda del conto: saldo, intestatari,
   movimenti con le partite che pagano, eliminazione di un movimento.
 - **Registra incasso/pagamento**: dialogo unico (conto, data, importo
   proposto = somma di quanto resta, ripartizione per partita, errori del
-  server nel dialogo). Date sempre come giorni locali (`YYYY-MM-DD`).
+  server nel dialogo, avviso dell'importo non abbinato; il conto tecnico non
+  è proposto). Date sempre come giorni locali (`YYYY-MM-DD`).
 - **Scheda del bene**: sezione "Entrate e uscite" (punto di estensione
   `immobile.detail.sections`, registrato dal manifest locale) con le partite
-  del bene per anno; non compare se il modulo non è attivo nel tenant (403).
+  del bene per anno; non compare se il modulo non è attivo nel tenant (403)
+  o il bene non è visibile (404); gli altri errori si vedono con "Riprova".
 - Nell'interfaccia si dice partita, conto, incasso, pagamento, quote; mai
   "obbligazione".
 

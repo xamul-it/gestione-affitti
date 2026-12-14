@@ -461,8 +461,11 @@ link della dashboard, icone dei documenti schiacciate e pulsanti dei form
   mostra il pagato in sola lettura; il pagato arriva dall'esito (PAGATA →
   pagata e promemoria completato; altrimenti da pagare e promemoria
   riaperto). Le spese di condominio restano fuori fino al modulo condominio;
-- **un bene con partite in contabilità non si elimina**: l'eliminazione di
-  unità e terreni risponde 409.
+- **eliminare un bene con la contabilità attiva**: le sue spese ricorrenti si
+  cancellano passando dal gestore (le partite non pagate si annullano); se
+  restano partite con incassi o pagamenti o inserite a mano, l'eliminazione di
+  unità e terreni risponde 409. Le spese di condominio tengono il loro
+  "pagato" anche con la contabilità attiva.
 
 Azzeramento del 2026-11-12 (scelta dell'utente, fase 1 dei beni): la
 migrazione `2026111201_beni` ha svuotato unità, terreni, condomini,
