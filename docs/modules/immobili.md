@@ -10,7 +10,7 @@ Regola: chi modifica il comportamento del modulo aggiorna questo documento
 nello stesso commit.
 
 - Codice: `backend/modules/immobili/`, `frontend/src/modules/immobili/`
-- Dipende da: `anagrafica_italiana`. Ne dipende: `affitti_lungo`.
+- Dipende da: `anagrafica_italiana`. Ne dipendono: `affitti_lungo`, `contabilita`.
 - Permessi (`risorsa.azione`): `immobile`, `condominio`, `terreno`,
   `certificato_energetico`, `spesa_ricorrente`, con azioni
   view/create/edit/delete. I permessi `proprietario.*` e `conduttore.*` non
@@ -450,7 +450,19 @@ link della dashboard, icone dei documenti schiacciate e pulsanti dei form
   sulle unità: APE, differenze sui campi dell'unità); terreni e
   raggruppamenti restano da decidere (issue #10);
 - cancellando un'unità le sue spese ricorrenti spariscono ma la scadenza
-  collegata nello scadenzario resta attiva.
+  collegata nello scadenzario resta attiva;
+- **spese ricorrenti e contabilità** (dal 2026-12-14): le spese su un bene
+  sono obbligazioni economiche (`immobili.economia`, tipo `spesa_ricorrente`,
+  chiave `immobili:spesa_ricorrente:<id>`, uscita, voce = tipo di spesa se
+  IMU/TARI/UTENZA_* altrimenti ALTRO_COSTO, titolari calcolati dalla
+  contabilità, promemoria proprio). Ogni scrittura avvisa il gestore. Con la
+  contabilità attiva "Segna pagato" risponde 409 ("Il pagamento si registra in
+  Contabilità"), le risposte portano `pagamento_gestito_da` e l'interfaccia
+  mostra il pagato in sola lettura; il pagato arriva dall'esito (PAGATA →
+  pagata e promemoria completato; altrimenti da pagare e promemoria
+  riaperto). Le spese di condominio restano fuori fino al modulo condominio;
+- **un bene con partite in contabilità non si elimina**: l'eliminazione di
+  unità e terreni risponde 409.
 
 Azzeramento del 2026-11-12 (scelta dell'utente, fase 1 dei beni): la
 migrazione `2026111201_beni` ha svuotato unità, terreni, condomini,

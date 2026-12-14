@@ -276,6 +276,33 @@ Pagina di debug per gli amministratori: `/admin/document-parsing-debug`.
   CANCELLATA. Documentazione: `docs/features/SCADENZARIO*.md`.
 - Notifiche e promemoria: spec `2026-09-14-notification-service-design.md`.
 
+## 8 bis. Obbligazioni economiche tra moduli
+
+Contratto del core (`app/core/platform_services/obbligazioni.py`, dal
+2026-12-14) con cui un modulo espone le somme da incassare o pagare che
+produce (rate, imposte, spese ricorrenti) senza conoscere chi le gestisce.
+
+- **Manifest del modulo che le produce**: `"obbligazioni_economiche":
+  {"provider": "mod.file:funzione", "esito": "mod.file:funzione", "tipi":
+  [{"tipo", "nome", "scadenza_propria"}]}` e `"voci_economiche": [{codice,
+  nome, tipo COSTO|RICAVO, natura}]`. Il provider risponde
+  `(db, tenant_schema, chiave|None) -> list[Obbligazione]` (con `None` tutte,
+  anche le annullate); `esito(db, tenant_schema, Esito)` riceve lo stato
+  del pagamento.
+- **Manifest del gestore** (oggi solo `contabilita`):
+  `"gestore_obbligazioni": "contabilita.integrazione:ricevi"`.
+- **Funzioni**: `cambiata(db, schema, chiave)` (il modulo la chiama dopo ogni
+  scrittura, anche dopo una cancellazione), `leggi`, `elenca`, `esito`,
+  `gestore(db, schema)`, `moduli_con_obbligazioni`, `voci_dichiarate`,
+  `schema_corrente(db)`. Chiave: `"<modulo>:<tipo>:<id>"`.
+- Solo moduli **attivi nel tenant**; chiamate sincrone nella transazione del
+  chiamante, solo `flush`; un hook non importabile fa fallire la scrittura.
+  Senza gestore tutto è un no-op.
+- **Pagamento in un solo posto**: senza gestore il modulo usa il suo "pagato";
+  con il gestore il pagato del modulo è in sola lettura e arriva da `esito`.
+  `GET /api/v1/obbligazioni/gestore` → `{"gestore": "contabilita" | null}`.
+- Dettagli del gestore: `docs/modules/contabilita.md` §4.
+
 ## 9. Ambienti e rilascio
 
 - Sviluppo: `~/test/gestione-affitti`, backend sulla porta 8000.

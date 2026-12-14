@@ -8,6 +8,7 @@ si aggiorna nello stesso commit del codice. La piattaforma è in
 | Modulo | Documento |
 |---|---|
 | immobili | [immobili.md](immobili.md) |
+| contabilita | [contabilita.md](contabilita.md) |
 | anagrafica_italiana | da creare al prossimo lavoro sul modulo |
 | affitti_lungo | da creare al prossimo lavoro sul modulo |
 | affitti_brevi | da creare (materiale esistente in `backend/modules/affitti_brevi/*.md`) |

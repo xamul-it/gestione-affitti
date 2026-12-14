@@ -1,6 +1,8 @@
 # Contabilità (fase 1) e obbligazioni economiche dei moduli — design
 
-Data: 2026-12-13 · Stato: **prima versione, da approvare**. Progetto 1 della
+Data: 2026-12-13 · Stato: **fase 1a implementata il 2026-12-14** (piano
+`docs/superpowers/plans/2026-12-14-contabilita-fase1a.md`, documento vivo
+`docs/modules/contabilita.md`); fase 1b da fare. Progetto 1 della
 mappa `2026-12-13-architettura-economica-design.md`. Riprende i contenuti di
 `2026-11-12-costi-ricavi-design.md` (voci, nature, quote, chi anticipa e chi
 sostiene), che non va più in immobili.
