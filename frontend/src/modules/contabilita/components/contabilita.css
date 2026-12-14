@@ -1,0 +1,44 @@
+/* Contabilità: pages, tables and forms. Tokens from styles/tokens.css. */
+.cont-pagina { padding: var(--space-5); max-width: 1200px; }
+.cont-pagina__testa { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
+.cont-pagina__testa h1 { font-size: var(--font-size-h1); margin: 0; }
+.cont-pagina__azioni { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.cont-filtri { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin-bottom: var(--space-3); }
+.cont-check { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-body); }
+
+.cont-totali { display: flex; flex-wrap: wrap; gap: var(--space-4); font-weight: 600; margin: var(--space-3) 0; }
+.cont-nota { color: var(--gray-700); font-size: var(--font-size-small); margin: var(--space-2) 0; }
+.cont-errore { color: var(--color-danger-dark); background: var(--color-danger-bg); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+
+.cont-tabella-wrap { overflow-x: auto; }
+.cont-tabella { width: 100%; border-collapse: collapse; font-size: var(--font-size-body); }
+.cont-tabella th, .cont-tabella td { text-align: left; padding: var(--space-2); border-bottom: 1px solid var(--gray-300); vertical-align: top; }
+.cont-tabella th { color: var(--gray-700); font-weight: 600; }
+.cont-num { text-align: right !important; white-space: nowrap; }
+.cont-riga--spenta { color: var(--gray-600); }
+.cont-direzione { color: var(--gray-700); font-size: var(--font-size-small); }
+.cont-stato { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
+.cont-differenza { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-1); color: var(--color-danger-dark); font-size: var(--font-size-small); }
+.cont-paginazione { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
+
+.cont-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.cont-form__riga { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.cont-form__campo { display: flex; flex-direction: column; gap: var(--space-1); min-width: 160px; flex: 1; }
+.cont-form__campo label { font-weight: 600; font-size: var(--font-size-small); }
+.cont-form__ripartizione { border: 1px solid var(--gray-300); border-radius: var(--radius-md); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+.cont-form__partita { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.cont-form__partita input { max-width: 140px; }
+.cont-form__azioni { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.cont-beni { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.cont-beni li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.cont-beni input { max-width: 140px; }
+
+.cont-sezione-bene__testa { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.cont-sezione-bene__anno h4 { font-size: var(--font-size-h4); margin: var(--space-3) 0 var(--space-2); }
+
+.cont-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+@media (max-width: 640px) {
+  .cont-pagina { padding: var(--space-3); }
+}

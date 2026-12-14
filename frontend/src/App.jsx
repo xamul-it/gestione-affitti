@@ -94,6 +94,9 @@ import { getDynamicRouteComponents, registerModuleComponent } from './core/modul
 import HelloPage from './modules/hello_module/HelloPage';
 registerModuleComponent('@modules/hello_module/HelloPage', HelloPage);
 
+// Contabilità module
+import { PartitePage, ContiPage, ContoScheda } from './modules/contabilita';
+
 // Gestione PEC module
 import {
   PecInboxPage,
@@ -269,6 +272,9 @@ function App() {
                 <Route path="/tenant/modules" element={<ProtectedRoute requiredPermission="tenant.admin"><TenantModules /></ProtectedRoute>} />
 
                 {/* PEC routes */}
+                <Route path="/contabilita/partite" element={<ProtectedRoute requiredPermission="contabilita.view"><PartitePage /></ProtectedRoute>} />
+                <Route path="/contabilita/conti" element={<ProtectedRoute requiredPermission="contabilita.view"><ContiPage /></ProtectedRoute>} />
+                <Route path="/contabilita/conti/:id" element={<ProtectedRoute requiredPermission="contabilita.view"><ContoScheda /></ProtectedRoute>} />
                 <Route path="/pec" element={<ProtectedRoute requiredPermission="pec.read"><PecInboxPage /></ProtectedRoute>} />
                 <Route path="/pec/admin" element={<ProtectedRoute requiredPermission="pec.admin"><PecAdminPage /></ProtectedRoute>} />
 

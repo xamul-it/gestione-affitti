@@ -53,7 +53,7 @@ manifest = {
     "menu_items": [
         {"id": "contabilita.partite", "label": "Partite", "icon": "receipt", "path": "/contabilita/partite",
          "required_permission": "contabilita.view", "order_index": 70},
-        {"id": "contabilita.conti", "label": "Conti", "icon": "bank", "path": "/contabilita/conti",
+        {"id": "contabilita.conti", "label": "Conti", "icon": "building-columns", "path": "/contabilita/conti",
          "required_permission": "contabilita.view", "order_index": 71},
     ],
 }
