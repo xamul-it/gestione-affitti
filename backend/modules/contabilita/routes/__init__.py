@@ -1,2 +1,3 @@
 def get_routers():
-    return []
+    from .voci import router as voci_router
+    return [voci_router]

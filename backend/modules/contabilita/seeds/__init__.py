@@ -45,20 +45,11 @@ def _unita(db: Session):
     return u
 
 
-def _voce_canone(db: Session):
-    from ..models import Voce
-    if db.get(Voce, "CANONE_LOCAZIONE") is None:
-        db.add(Voce(codice="CANONE_LOCAZIONE", nome="Canone di locazione", tipo="RICAVO",
-                    natura="RICAVO_GODIMENTO"))
-        db.flush()
-
-
 def seed_esempi(db: Session) -> dict:
     from ..models import Abbinamento, Conto, ContoIntestatario, Movimento, Partita, PartitaBene, PartitaQuota
 
     if db.query(Conto).filter(Conto.nome == CONTO).first():
         return {}
-    _voce_canone(db)
     soggetto = _soggetto(db)
     unita = _unita(db)
     conto = Conto(nome=CONTO, tipo="BANCA", banca="Banca di esempio", saldo_iniziale=Decimal("1000.00"),
@@ -102,6 +93,8 @@ def cancella_esempi(db: Session) -> None:
 
 def seed_tenant(db: Session, tenant_id: Optional[int] = None, tenant_schema: Optional[str] = None,
                 seed_test_data: bool = False) -> dict:
+    from ..services.voci import sincronizza_voci
+    sincronizza_voci(db, tenant_schema)
     risultati = seed_esempi(db) if seed_test_data else {}
     db.commit()
     return risultati
