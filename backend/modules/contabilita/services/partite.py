@@ -10,10 +10,12 @@ from typing import List, Optional, Tuple
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.platform.models import StatoScadenza
-from app.core.platform_services import scadenze_collegate
+from sqlalchemy import text
 
-from ..models import Abbinamento, Partita, PartitaBene, PartitaQuota, Voce
+from app.core.platform.models import StatoScadenza
+from app.core.platform_services import obbligazioni, scadenze_collegate
+
+from ..models import Abbinamento, Movimento, Partita, PartitaBene, PartitaQuota, Voce
 from .quote import CENT, leggi_frazione, quote_partita, ripartisci
 
 APERTE = ("APERTA", "PARZIALE")
@@ -125,15 +127,32 @@ def aggiorna_scadenza(db: Session, partita: Partita, user_id: Optional[int]) -> 
     db.flush()
 
 
+def _ultimo_pagamento(db: Session, partita: Partita) -> Optional[date]:
+    return db.query(func.max(Movimento.data)).join(Abbinamento, Abbinamento.movimento_id == Movimento.id) \
+        .filter(Abbinamento.partita_id == partita.id).scalar()
+
+
+def _tenant_schema(db: Session) -> Optional[str]:
+    return db.execute(text("SELECT current_schema()")).scalar()
+
+
 def ricalcola_stato(db: Session, partita: Partita, user_id: Optional[int] = None) -> str:
+    """State from the matched amount. For a partita from a module a change of state is sent to that
+    module, and so is every recomputation while PARZIALE (the paid amount may have changed);
+    a new partita, open and unpaid, sends nothing."""
+    prima = partita.stato or "APERTA"
+    p = pagato(db, partita)
     if partita.annullata:
         stato = "ANNULLATA"
     else:
-        p = pagato(db, partita)
         stato = "APERTA" if p == 0 else ("PAGATA" if p >= Decimal(partita.importo) else "PARZIALE")
     partita.stato = stato
     db.flush()
     aggiorna_scadenza(db, partita, user_id)
+    if partita.origine == "MODULO" and partita.chiave_origine and (stato != prima or stato == "PARZIALE"):
+        obbligazioni.esito(db, _tenant_schema(db), obbligazioni.Esito(
+            chiave=partita.chiave_origine, stato=stato, importo_pagato=p,
+            data_ultimo_pagamento=_ultimo_pagamento(db, partita)))
     return stato
 
 
