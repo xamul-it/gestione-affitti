@@ -12,7 +12,7 @@
  *     order: 10
  *   });
  */
-import { Fragment } from 'react';
+import { Fragment, Suspense } from 'react';
 import moduleRegistry from './ModuleRegistry';
 
 export function ExtensionPoint({ name, ...props }) {
@@ -43,7 +43,10 @@ export function ExtensionPoint({ name, ...props }) {
 
         return (
           <Fragment key={`extension-${name}-${extension.moduleName}-${index}`}>
-            <Component {...mergedProps} />
+            {/* Lazy components (React.lazy) of local module manifests load on first render */}
+            <Suspense fallback={null}>
+              <Component {...mergedProps} />
+            </Suspense>
           </Fragment>
         );
       })}

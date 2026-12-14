@@ -13,6 +13,27 @@ import moduleRegistry from './ModuleRegistry';
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
 
 /**
+ * Module data of a local manifest.js, in the shape registerModule expects.
+ * extensionPoints: [{ point, component, order, props }] (component may be React.lazy).
+ */
+export function localModuleData(manifest) {
+  return {
+    source: 'local',
+    technical_name: manifest.id,
+    name: manifest.displayName || manifest.name,
+    version: manifest.version,
+    enabled: manifest.enabled !== false,
+    routes: manifest.routes || [],
+    menu_items: manifest.menuItems || [],
+    widgets: manifest.widgets || [],
+    dependencies: manifest.dependencies || [],
+    permissions: manifest.permissions || [],
+    config: manifest.config || {},
+    extension_points: manifest.extensionPoints || [],
+  };
+}
+
+/**
  * Dynamically import local frontend modules
  * This uses Vite's import.meta.glob feature for dynamic imports
  */
@@ -33,19 +54,7 @@ async function loadLocalModules() {
 
         if (manifest && manifest.enabled !== false) {
           console.log(`[ModuleLoader] Discovered local module: ${manifest.id}`);
-          modules.push({
-            source: 'local',
-            technical_name: manifest.id,
-            name: manifest.displayName || manifest.name,
-            version: manifest.version,
-            enabled: manifest.enabled !== false,
-            routes: manifest.routes || [],
-            menu_items: manifest.menuItems || [],
-            widgets: manifest.widgets || [],
-            dependencies: manifest.dependencies || [],
-            permissions: manifest.permissions || [],
-            config: manifest.config || {},
-          });
+          modules.push(localModuleData(manifest));
         }
       } catch (err) {
         console.error(`[ModuleLoader] Failed to load manifest from ${path}:`, err);
@@ -91,7 +100,7 @@ async function loadBackendModules() {
 /**
  * Register a module in the ModuleRegistry
  */
-function registerModule(moduleData) {
+export function registerModule(moduleData) {
   console.log(`[ModuleLoader] Registering module: ${moduleData.technical_name} (${moduleData.source})`);
 
   moduleRegistry.registerModule(moduleData.technical_name, {

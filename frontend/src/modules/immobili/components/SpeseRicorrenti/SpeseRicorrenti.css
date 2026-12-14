@@ -111,3 +111,10 @@
   text-align: center;
   padding: 1rem;
 }
+
+/* With contabilita active the payment is recorded there: read-only note instead of "Pagato" */
+.spesa-ricorrente-gestito {
+  align-self: center;
+  font-size: var(--font-size-small);
+  color: var(--color-ink);
+}

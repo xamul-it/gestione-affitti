@@ -143,7 +143,9 @@ function SpeseRicorrentiSection({ unitaImmobiliareId, condominioId }) {
                 {spesa.note && <div className="spesa-ricorrente-note">{spesa.note}</div>}
               </div>
               <div className="spesa-ricorrente-actions">
-                {!spesa.pagato && (
+                {spesa.pagamento_gestito_da ? (
+                  <span className="spesa-ricorrente-gestito">Pagamento registrato in Contabilità</span>
+                ) : !spesa.pagato && (
                   <Button type="button" onClick={() => handleSegnaPagato(spesa)} variant="secondary" size="sm" title="Segna come pagato">
                     <Check size={16} aria-hidden="true" /> Pagato
                   </Button>
