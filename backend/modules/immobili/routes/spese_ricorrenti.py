@@ -20,6 +20,7 @@ from app.core.platform.models import PrioritaScadenza
 from app.core.platform_services import ScadenzaService
 from app.core.schemas import ScadenzaCreate
 
+from .. import economia
 from ..models import Bene, Condominio, SpesaRicorrenteImmobile
 from ..schemas import (
     DuplicaSpesaRequest,
@@ -30,6 +31,18 @@ from ..schemas import (
 )
 
 router = APIRouter(prefix="/spese-ricorrenti", tags=["spese-ricorrenti"])
+
+
+def _con_gestore(db: Session, spese):
+    """Every response says which module records the payment (None: "paid" is edited here)."""
+    gestore = economia.gestore(db)
+    for s in spese:
+        s.pagamento_gestito_da = gestore
+    return spese
+
+
+def _uno(db: Session, spesa):
+    return _con_gestore(db, [spesa])[0]
 
 
 def _titolo(spesa: SpesaRicorrenteImmobile, target_label: str) -> str:
@@ -53,7 +66,7 @@ def get_spese_ricorrenti(
         query = query.filter(SpesaRicorrenteImmobile.condominio_id == condominio_id)
     if pagato is not None:
         query = query.filter(SpesaRicorrenteImmobile.pagato == pagato)
-    return query.order_by(SpesaRicorrenteImmobile.data_scadenza.desc()).all()
+    return _con_gestore(db, query.order_by(SpesaRicorrenteImmobile.data_scadenza.desc()).all())
 
 
 @router.get("/{spesa_id}", response_model=SpesaRicorrenteResponse)
@@ -66,7 +79,7 @@ def get_spesa_ricorrente(
     spesa = db.query(SpesaRicorrenteImmobile).filter(SpesaRicorrenteImmobile.id == spesa_id).first()
     if not spesa:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Spesa ricorrente non trovata")
-    return spesa
+    return _uno(db, spesa)
 
 
 @router.post("/", response_model=SpesaRicorrenteResponse, status_code=status.HTTP_201_CREATED)
@@ -111,10 +124,11 @@ def create_spesa_ricorrente(
         user_id=current_user.id,
     )
     db_spesa.scadenza_id = scadenza.id
+    economia.avvisa(db, db_spesa)
 
     db.commit()
     db.refresh(db_spesa)
-    return db_spesa
+    return _uno(db, db_spesa)
 
 
 @router.put("/{spesa_id}", response_model=SpesaRicorrenteResponse)
@@ -131,10 +145,12 @@ def update_spesa_ricorrente(
 
     for key, value in spesa.model_dump(exclude_unset=True).items():
         setattr(db_spesa, key, value)
+    db.flush()
+    economia.avvisa(db, db_spesa)
 
     db.commit()
     db.refresh(db_spesa)
-    return db_spesa
+    return _uno(db, db_spesa)
 
 
 @router.post("/{spesa_id}/segna-pagato", response_model=SpesaRicorrenteResponse)
@@ -148,6 +164,8 @@ def segna_pagato(
     db_spesa = db.query(SpesaRicorrenteImmobile).filter(SpesaRicorrenteImmobile.id == spesa_id).first()
     if not db_spesa:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Spesa ricorrente non trovata")
+    if db_spesa.bene_id and economia.gestore(db):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Il pagamento si registra in Contabilità")
 
     db_spesa.pagato = True
     db_spesa.data_pagamento = payload.data_pagamento or date.today()
@@ -163,7 +181,7 @@ def segna_pagato(
 
     db.commit()
     db.refresh(db_spesa)
-    return db_spesa
+    return _uno(db, db_spesa)
 
 
 @router.post("/{spesa_id}/duplica", response_model=SpesaRicorrenteResponse, status_code=status.HTTP_201_CREATED)
@@ -218,10 +236,11 @@ def duplica_spesa_ricorrente(
         user_id=current_user.id,
     )
     nuova.scadenza_id = scadenza.id
+    economia.avvisa(db, nuova)
 
     db.commit()
     db.refresh(nuova)
-    return nuova
+    return _uno(db, nuova)
 
 
 @router.delete("/{spesa_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -236,5 +255,7 @@ def delete_spesa_ricorrente(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Spesa ricorrente non trovata")
 
     db.delete(db_spesa)
+    db.flush()
+    economia.avvisa(db, db_spesa)  # after the delete: the provider reports it cancelled
     db.commit()
     return None

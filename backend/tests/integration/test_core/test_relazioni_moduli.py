@@ -27,7 +27,7 @@ from tests.integration.conftest import TEST_TENANT
 
 pytestmark = pytest.mark.integration
 
-DIPENDENTI = ("affitti_lungo", "affitti_brevi")
+DIPENDENTI = ("affitti_lungo", "affitti_brevi", "contabilita")
 
 
 @pytest.fixture

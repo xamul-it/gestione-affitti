@@ -10,8 +10,6 @@ from typing import List, Optional, Tuple
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from sqlalchemy import text
-
 from app.core.platform.models import StatoScadenza
 from app.core.platform_services import obbligazioni, scadenze_collegate
 
@@ -132,10 +130,6 @@ def _ultimo_pagamento(db: Session, partita: Partita) -> Optional[date]:
         .filter(Abbinamento.partita_id == partita.id).scalar()
 
 
-def _tenant_schema(db: Session) -> Optional[str]:
-    return db.execute(text("SELECT current_schema()")).scalar()
-
-
 def ricalcola_stato(db: Session, partita: Partita, user_id: Optional[int] = None) -> str:
     """State from the matched amount. For a partita from a module a change of state is sent to that
     module, and so is every recomputation while PARZIALE (the paid amount may have changed);
@@ -150,7 +144,7 @@ def ricalcola_stato(db: Session, partita: Partita, user_id: Optional[int] = None
     db.flush()
     aggiorna_scadenza(db, partita, user_id)
     if partita.origine == "MODULO" and partita.chiave_origine and (stato != prima or stato == "PARZIALE"):
-        obbligazioni.esito(db, _tenant_schema(db), obbligazioni.Esito(
+        obbligazioni.esito(db, obbligazioni.schema_corrente(db), obbligazioni.Esito(
             chiave=partita.chiave_origine, stato=stato, importo_pagato=p,
             data_ultimo_pagamento=_ultimo_pagamento(db, partita)))
     return stato

@@ -10,6 +10,7 @@ lost by mistake.
 from typing import Optional
 
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.platform.models import Documento, Scadenza
@@ -21,6 +22,11 @@ from app.core.platform_services.scadenze_collegate import APERTE, chiudi, utente
 from ..models import Bene
 
 ENTITY_TYPE = "IMMOBILE"
+MESSAGGIO_IN_USO = "Il bene è usato da altri moduli (per esempio partite di Contabilità): non si può eliminare"
+
+
+class BeneInUso(ValueError):
+    """Another module's rows point to the bene with a restricting FK (e.g. partite of contabilita)."""
 
 
 def elimina_bene(db: Session, bene: Bene, user_id: Optional[int]) -> None:
@@ -42,5 +48,9 @@ def elimina_bene(db: Session, bene: Bene, user_id: Optional[int]) -> None:
     ).all():
         chiudi(db, scadenza_id, StatoScadenza.CANCELLATA, f"Bene {bene_id} eliminato", utente)
 
-    db.delete(bene)
-    db.flush()
+    try:
+        with db.begin_nested():
+            db.delete(bene)
+            db.flush()
+    except IntegrityError:
+        raise BeneInUso(MESSAGGIO_IN_USO)

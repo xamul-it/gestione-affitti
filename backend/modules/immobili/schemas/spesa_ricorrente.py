@@ -60,6 +60,8 @@ class SpesaRicorrenteResponse(SpesaRicorrenteBase):
     pagato: bool
     data_pagamento: Optional[date] = None
     scadenza_id: Optional[int] = None
+    # Module that records the payment (e.g. "contabilita"): then "paid" is read-only here.
+    pagamento_gestito_da: Optional[str] = None
 
     class Config:
         from_attributes = True

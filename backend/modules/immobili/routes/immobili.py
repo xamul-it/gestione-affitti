@@ -13,7 +13,7 @@ from ..schemas.immobili import (
 from ..services.ape import classi_da_ape
 from ..services.collegamenti_beni import ruoli_pertinenza
 from ..services.codici_beni import verifica_codice_libero
-from ..services.elimina_bene import elimina_bene
+from ..services.elimina_bene import BeneInUso, elimina_bene
 from ..services.variazioni_catastali import registra_variazioni
 
 router = APIRouter(prefix="/unita-immobiliari", tags=["Unità Immobiliari"])
@@ -120,6 +120,9 @@ def delete_unita_immobiliare(
             detail=f"Unità immobiliare con ID {unita_immobiliare_id} non trovato"
         )
 
-    elimina_bene(db, db_unita, getattr(current_user, "id", None))
+    try:
+        elimina_bene(db, db_unita, getattr(current_user, "id", None))
+    except BeneInUso as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
     db.commit()
     return None

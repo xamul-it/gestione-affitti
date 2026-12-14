@@ -40,6 +40,16 @@ def override_get_db():
     yield
 
 
+@pytest.fixture(autouse=True)
+def _senza_gestore_obbligazioni(monkeypatch):
+    """This file commits for real: keep contabilita (gestore of the obligations, enabled in the dev
+    tenant) out, so no partita points to the units deleted here."""
+    from app.core.platform_services import obbligazioni
+    reale = obbligazioni._manifest_attivi
+    monkeypatch.setattr(obbligazioni, "_manifest_attivi",
+                        lambda db, ts: {k: v for k, v in reale(db, ts).items() if k != "contabilita"})
+
+
 @pytest.fixture
 def pg_session():
     from app.core.database import SessionLocal

@@ -39,6 +39,11 @@ def override_get_db():
     yield
 
 
+@pytest.fixture(autouse=True)
+def _senza_contabilita(senza_contabilita):
+    """These tests cover immobili's own "paid" flag: no gestore of the obligations."""
+
+
 @pytest.fixture
 def pg_session(db_session):
     # Rolled-back transaction from tests/integration/conftest.py: commits in

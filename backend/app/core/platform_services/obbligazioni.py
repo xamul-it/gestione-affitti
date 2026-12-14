@@ -81,6 +81,12 @@ class Esito:
     data_ultimo_pagamento: Optional[date]
 
 
+def schema_corrente(db: Session) -> Optional[str]:
+    """Tenant schema of the session (first entry of its search_path), for callers without a request."""
+    from sqlalchemy import text
+    return db.execute(text("SELECT current_schema()")).scalar()
+
+
 def _manifest_attivi(db: Session, tenant_schema: Optional[str]) -> Dict[str, dict]:
     """{technical_name: manifest} of the modules enabled in the tenant."""
     from app.core.module_system.models import Module

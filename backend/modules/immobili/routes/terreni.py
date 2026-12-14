@@ -18,7 +18,7 @@ from ..schemas.terreno import (
     TerrenoUpdate,
 )
 from ..services.codici_beni import verifica_codice_libero
-from ..services.elimina_bene import elimina_bene
+from ..services.elimina_bene import BeneInUso, elimina_bene
 from ..services.variazioni_catastali import registra_variazioni
 
 router = APIRouter(prefix="/terreni", tags=["Terreni"])
@@ -210,7 +210,10 @@ def delete_terreno(terreno_id: int, db: Session = Depends(get_db), current_user:
     assignments, recurring costs and cadastral changes (ON DELETE CASCADE).
     To hide it without deleting, set `attivo` to false."""
     db_terreno = _carica(db, terreno_id)
-    elimina_bene(db, db_terreno, getattr(current_user, "id", None))
+    try:
+        elimina_bene(db, db_terreno, getattr(current_user, "id", None))
+    except BeneInUso as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
     db.commit()
     return None
 

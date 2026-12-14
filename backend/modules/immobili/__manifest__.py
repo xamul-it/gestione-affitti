@@ -48,6 +48,15 @@ manifest = {
     "schema_target": "public + tenant",  # Tabelle sia in public che in tenant schema
     "migrations_path": "migrations/",
     "seeds_path": "seeds/",
+    # Economic obligations (contract app.core.platform_services.obbligazioni): the recurring expenses
+    # on a bene. The voci (IMU, TARI, utenze) are among the base voci of contabilita.
+    "obbligazioni_economiche": {
+        "provider": "immobili.economia:obbligazioni_spese",
+        "esito": "immobili.economia:applica_esito",
+        "tipi": [{"tipo": "spesa_ricorrente", "nome": "Spesa ricorrente", "scadenza_propria": True}],
+    },
+    "voci_economiche": [],
+
     "endpoints": {
         "register": ":register",  # Funzione in __init__.py per registrazione modulo (crea tabelle public + seed)
         "install": ":install",    # Funzione in __init__.py per installazione su tenant (crea tabelle tenant)

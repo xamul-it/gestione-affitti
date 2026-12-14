@@ -105,3 +105,12 @@ def _ripristina_registro_tipi_documento():
         current = getattr(reg, a)
         current.clear()
         current.update(snapshot[a])
+
+
+@pytest.fixture
+def senza_contabilita(db_session):
+    """The dev test tenant has contabilita enabled (gestore of the economic obligations): switch it
+    off inside the rolled-back transaction, for tests of a module's own simple "paid" flag."""
+    db_session.execute(text(
+        "UPDATE public.core_tenant_modules SET enabled = false WHERE module_id = 'contabilita' "
+        "AND tenant_id = (SELECT id FROM public.core_tenants WHERE schema_name = :s)"), {"s": TEST_TENANT})
