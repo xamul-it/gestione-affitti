@@ -76,5 +76,7 @@ def test_bene_con_sole_spese_non_pagate_si_elimina(db_session):
         data_scadenza="2026-12-16"), db=db_session, current_user=ADMIN)
     p = db_session.query(Partita).filter(Partita.chiave_origine == f"immobili:spesa_ricorrente:{spesa.id}").one()
     delete_unita_immobiliare(u.id, db=db_session, current_user=ADMIN)
+    pid = p.id
+    db_session.expire_all()
     assert db_session.get(UnitaImmobiliare, u.id) is None
-    assert p.stato == "ANNULLATA"
+    assert db_session.get(Partita, pid) is None

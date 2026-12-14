@@ -191,19 +191,27 @@ def ha_abbinamenti(db: Session, partita: Partita) -> bool:
     return db.query(Abbinamento.id).filter(Abbinamento.partita_id == partita.id).first() is not None
 
 
-def annulla_partita(db: Session, partita: Partita, user_id: Optional[int], nota: str,
-                    dal_modulo: bool = False) -> Partita:
+def annulla_partita(db: Session, partita: Partita, user_id: Optional[int], nota: str) -> Partita:
     """Annul a partita without matches. Annulled by hand, a partita from a module stays annulled
-    (the module no longer updates it); annulled by its module (its object is gone), it lets go of
-    its beni, so that a bene with only such partite can be deleted."""
+    (the module no longer updates it)."""
     if ha_abbinamenti(db, partita):
         raise ErrorePartita("La partita ha incassi o pagamenti abbinati: toglili prima di annullarla", 409)
     partita.annullata = True
-    if dal_modulo:
-        partita.beni.clear()
-    elif partita.origine == "MODULO":
+    if partita.origine == "MODULO":
         partita.modificata_a_mano = True
     if nota:
         partita.note = f"{partita.note}\n{nota}" if partita.note else nota
     ricalcola_stato(db, partita, user_id)
     return partita
+
+
+def rimuovi_da_modulo(db: Session, partita: Partita, user_id: Optional[int]) -> None:
+    """The module cancelled the obligation of a partita with nothing matched: the partita is removed
+    (its reminder cancelled). Kept annulled it would still hold the bene, and without its beni it
+    would become visible to users who cannot see them."""
+    if ha_abbinamenti(db, partita):
+        raise ErrorePartita("La partita ha incassi o pagamenti abbinati", 409)
+    scadenze_collegate.chiudi(db, partita.scadenza_id, StatoScadenza.CANCELLATA, "Annullata dal modulo di origine",
+                              _utente(db, user_id))
+    db.delete(partita)
+    db.flush()

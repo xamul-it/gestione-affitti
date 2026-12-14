@@ -143,6 +143,8 @@ def test_movimenti_non_mostrano_partite_non_visibili(db_session):
     movs = elenca_movimenti_conto(conto_id=c.id, dal=None, al=None, db=db_session, current_user=solo_terreni)
     a = movs[0]["abbinamenti"][0]
     assert (a["partita_id"], a["descrizione"], a["nascosta"], a["importo"]) == (None, None, True, Decimal("100.00"))
+    assert (movs[0]["descrizione"], movs[0]["controparte_testo"], movs[0]["note"]) == (
+        "Movimento su partite non visibili", None, None)
 
 
 def test_elimina_movimento_con_partita_non_visibile_404(db_session):

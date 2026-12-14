@@ -44,10 +44,15 @@ def movimento_out(db: Session, m: Movimento, user) -> dict:
     permessi = permessi_utente(user)
     righe = (db.query(Abbinamento, Partita).join(Partita, Partita.id == Abbinamento.partita_id)
              .filter(Abbinamento.movimento_id == m.id).order_by(Abbinamento.id).all())
-    return {"id": m.id, "conto_id": m.conto_id, "data": m.data, "importo": m.importo, "descrizione": m.descrizione,
-            "controparte_testo": m.controparte_testo, "origine": m.origine, "note": m.note,
+    abbinamenti = [_abbinamento_out(db, a, p, permessi) for a, p in righe]
+    # The text of a movement often repeats the partita it pays: hidden along with it.
+    nascosto = any(a["nascosta"] for a in abbinamenti)
+    return {"id": m.id, "conto_id": m.conto_id, "data": m.data, "importo": m.importo,
+            "descrizione": "Movimento su partite non visibili" if nascosto else m.descrizione,
+            "controparte_testo": None if nascosto else m.controparte_testo, "origine": m.origine,
+            "note": None if nascosto else m.note,
             "non_abbinato": svc.non_abbinato(db, m),
-            "abbinamenti": [_abbinamento_out(db, a, p, permessi) for a, p in righe]}
+            "abbinamenti": abbinamenti}
 
 
 def _errore(e: svc.ErroreMovimento):

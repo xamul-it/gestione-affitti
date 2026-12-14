@@ -88,7 +88,7 @@ def _annulla_da_modulo(db: Session, p: Partita, user_id: Optional[int]) -> str:
     if p.annullata:
         return "nessuna"
     if not partite.ha_abbinamenti(db, p):
-        partite.annulla_partita(db, p, user_id, "Annullata dal modulo", dal_modulo=True)
+        partite.rimuovi_da_modulo(db, p, user_id)
         return "aggiornata"
     if NOTA_ANNULLATA in (p.note or ""):
         return "nessuna"

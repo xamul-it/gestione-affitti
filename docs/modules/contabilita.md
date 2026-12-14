@@ -68,11 +68,11 @@ lo mostra in sola lettura.
   i totali contano solo le partite visibili. Non si crea una partita su un
   bene che non si vede (403); non si registra un movimento su una partita
   non visibile né si elimina un movimento che la paga (404); nell'elenco dei
-  movimenti un abbinamento su una partita non visibile mostra solo l'importo.
+  movimenti un abbinamento su una partita non visibile mostra solo l'importo, e
+  di quel movimento si nascondono descrizione, controparte e note.
   Conti e movimenti si vedono con `contabilita.view`.
 - **Eliminare un bene**: immobili cancella prima le sue spese ricorrenti
-  passando dal gestore, così le loro partite non pagate si annullano e
-  lasciano il bene; restano a bloccare (409) solo le partite con incassi o
+  passando dal gestore, così le loro partite non pagate vengono tolte; restano a bloccare (409) solo le partite con incassi o
   pagamenti e quelle inserite a mano (vincolo sul database).
 
 ## 4. Gestore delle obbligazioni dei moduli
@@ -88,15 +88,16 @@ lo mostra in sola lettura.
   si applica con **Accetta** (409 se il nuovo importo è minore del già
   pagato). Se il modulo torna ai dati della partita, i segnali si spengono.
   Le voci sconosciute diventano ALTRO_COSTO / ALTRO_RICAVO.
-- Obbligazione annullata: la partita senza abbinamenti si annulla e lascia i
-  suoi beni; con abbinamenti resta e riceve la nota "Annullata dal modulo:
+- Obbligazione annullata: la partita senza abbinamenti viene tolta (il suo
+  promemoria cancellato), così non trattiene il bene e non diventa visibile a
+  chi non vede i suoi beni; con abbinamenti resta e riceve la nota "Annullata dal modulo:
   verificare" (una volta). Una partita di modulo annullata a mano resta
   annullata (il modulo non la aggiorna più).
 - Ogni cambio di stato (e ogni ricalcolo di una partita parziale) torna al
   modulo con `obbligazioni.esito`.
 - **Riallinea** (all'installazione del modulo e dal pulsante "Aggiorna dai
   moduli" in Partite, `contabilita.edit`): crea o aggiorna le partite di tutte
-  le obbligazioni dei moduli attivi, annulla quelle la cui obbligazione non
+  le obbligazioni dei moduli attivi, toglie (o segnala, se pagate) quelle la cui obbligazione non
   esiste più (cancellata mentre la contabilità era spenta); i pagamenti semplici già segnati nei moduli diventano
   movimenti sul conto tecnico **"Pagamenti registrati prima della
   contabilità"** (da riassegnare a mano); se la partita ha già abbinamenti di

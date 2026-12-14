@@ -129,9 +129,12 @@ def test_accetta_differenza(db_session):
 def test_annullata_senza_abbinamenti_annulla(db_session):
     _obbl()
     integrazione.ricevi(db_session, T, "finto:rata:1")
+    scadenza_id = _partita(db_session).scadenza_id
     _cambia(annullata=True)
     integrazione.ricevi(db_session, T, "finto:rata:1")
-    assert _partita(db_session).stato == "ANNULLATA"
+    assert _partita(db_session) is None  # nothing paid on it: removed, it would otherwise lose its beni
+    from app.core.platform.models import StatoScadenza
+    assert db_session.get(Scadenza, scadenza_id).stato == StatoScadenza.CANCELLATA
 
 
 def test_annullata_con_abbinamenti_resta_segnalata(db_session):
@@ -236,7 +239,7 @@ def test_riallinea_annulla_partite_di_obbligazioni_sparite(db_session):
     integrazione.riallinea(db_session, T, 1)
     del OBBL["finto:rata:2"]
     integrazione.riallinea(db_session, T, 1)
-    assert _partita(db_session, "finto:rata:2").stato == "ANNULLATA"
+    assert _partita(db_session, "finto:rata:2") is None
     assert _partita(db_session).stato == "APERTA"
 
 
@@ -250,14 +253,13 @@ def test_annullata_a_mano_non_riaperta(db_session):
     assert p.stato == "ANNULLATA"
 
 
-def test_annullata_dal_modulo_libera_il_bene(db_session):
+def test_annullata_dal_modulo_senza_pagamenti_rimossa(db_session):
     u = unita(db_session)
     _obbl(beni=(BeneImporto(u.id, Decimal("500.00")),))
     integrazione.ricevi(db_session, T, "finto:rata:1")
     _cambia(annullata=True)
     integrazione.ricevi(db_session, T, "finto:rata:1")
-    p = _partita(db_session)
-    assert p.stato == "ANNULLATA" and p.beni == []
+    assert _partita(db_session) is None
 
 
 def test_pagamento_importato_non_cita_la_partita(db_session):

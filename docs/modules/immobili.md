@@ -462,7 +462,7 @@ link della dashboard, icone dei documenti schiacciate e pulsanti dei form
   pagata e promemoria completato; altrimenti da pagare e promemoria
   riaperto). Le spese di condominio restano fuori fino al modulo condominio;
 - **eliminare un bene con la contabilità attiva**: le sue spese ricorrenti si
-  cancellano passando dal gestore (le partite non pagate si annullano); se
+  cancellano passando dal gestore (le partite non pagate vengono tolte); se
   restano partite con incassi o pagamenti o inserite a mano, l'eliminazione di
   unità e terreni risponde 409. Le spese di condominio tengono il loro
   "pagato" anche con la contabilità attiva.
