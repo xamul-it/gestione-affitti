@@ -35,6 +35,7 @@ class Partita(Base):
     annullata = Column(Boolean, nullable=False, default=False, server_default="false")
     stato = Column(String(10), nullable=False, default="APERTA", server_default="APERTA", index=True)
     quote_da_completare = Column(Boolean, nullable=False, default=False, server_default="false")
+    scadenza_propria = Column(Boolean, nullable=False, default=False, server_default="false")
     scadenza_id = Column(Integer, ForeignKey("core_scadenze.id", ondelete="SET NULL"), nullable=True)
     documento_id = Column(Integer, nullable=True)
     note = Column(Text, nullable=True)

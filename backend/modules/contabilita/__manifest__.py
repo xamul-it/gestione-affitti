@@ -9,7 +9,7 @@ the other modules (contract in app.core.platform_services.obbligazioni); no modu
 manifest = {
     "name": "Contabilità",
     "technical_name": "contabilita",
-    "version": "2026121401",
+    "version": "2026121402",
     "module_short_code": "cont",
     "schema_target": "tenant",
     "migrations_path": "migrations/versions",
@@ -26,7 +26,7 @@ manifest = {
     },
 
     # The module that records the payments of the obligations of the other modules.
-    # "gestore_obbligazioni": "contabilita.integrazione:ricevi",
+    "gestore_obbligazioni": "contabilita.integrazione:ricevi",
 
     "tenant_tables": [
         "cont_voci",

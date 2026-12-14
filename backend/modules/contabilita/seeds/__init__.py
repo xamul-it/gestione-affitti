@@ -93,8 +93,12 @@ def cancella_esempi(db: Session) -> None:
 
 def seed_tenant(db: Session, tenant_id: Optional[int] = None, tenant_schema: Optional[str] = None,
                 seed_test_data: bool = False) -> dict:
+    from app.core.platform_services.scadenze_collegate import utente_sistema
+    from ..integrazione import riallinea
     from ..services.voci import sincronizza_voci
     sincronizza_voci(db, tenant_schema)
     risultati = seed_esempi(db) if seed_test_data else {}
+    # Partite for the obligations the modules already have, and their simple payments (spec §1).
+    risultati["riallineamento"] = riallinea(db, tenant_schema, utente_sistema(db))
     db.commit()
     return risultati

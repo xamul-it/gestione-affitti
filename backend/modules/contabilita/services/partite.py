@@ -118,7 +118,7 @@ def aggiorna_scadenza(db: Session, partita: Partita, user_id: Optional[int]) -> 
     elif partita.stato == "ANNULLATA":
         scadenze_collegate.chiudi(db, partita.scadenza_id, StatoScadenza.CANCELLATA, "Partita annullata",
                                   _utente(db, user_id))
-    elif partita.data_scadenza and not getattr(partita, "scadenza_propria", False):
+    elif partita.data_scadenza and not partita.scadenza_propria:
         verbo = "Incassare" if partita.direzione == "ENTRATA" else "Pagare"
         partita.scadenza_id = scadenze_collegate.apri_o_aggiorna(
             db, scadenza_id=partita.scadenza_id, modulo="contabilita", entity_type="PARTITA", entity_id=partita.id,
@@ -158,9 +158,10 @@ def ricalcola_stato(db: Session, partita: Partita, user_id: Optional[int] = None
 
 def crea_partita(db: Session, dati, user_id: Optional[int], *, origine: str = "MANUALE",
                  chiave_origine: Optional[str] = None, link_origine: Optional[str] = None,
-                 quote_modulo: Optional[List[Tuple[int, str, Fraction]]] = None) -> Partita:
+                 quote_modulo: Optional[List[Tuple[int, str, Fraction]]] = None,
+                 scadenza_propria: bool = False) -> Partita:
     partita = Partita(origine=origine, chiave_origine=chiave_origine, link_origine=link_origine,
-                      created_by=user_id, stato="APERTA")
+                      created_by=user_id, stato="APERTA", scadenza_propria=scadenza_propria)
     _applica(db, partita, dati)
     if dati.quote is not None:
         imposta_quote(db, partita, _quote_manuali(dati.quote), manuale=True)
