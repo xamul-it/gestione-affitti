@@ -74,7 +74,6 @@ diretto come scadenzario e relazioni).
 ```
 Obbligazione
   chiave          "affitti_lungo:rata_canone:123"  (modulo:tipo:id, stabile)
-  versione        int, cresce a ogni modifica
   direzione       ENTRATA | USCITA   (dal punto di vista dei titolari)
   voce            codice voce
   descrizione     "Canone dicembre 2026 — contratto AL-0007"
@@ -166,7 +165,7 @@ cont_partite
   data_scadenza, competenza_dal, competenza_al,
   controparte_soggetto_id, controparte_testo,
   origine MANUALE|MODULO, chiave_origine (unica, nulla se manuale),
-  versione_origine, link_origine, modificata_a_mano bool,
+  link_origine, modificata_a_mano bool,
   differenza_origine (importo proposto dal modulo se diverso),
   annullata bool, stato APERTA|PARZIALE|PAGATA|ANNULLATA (derivato),
   scadenza_id, documento_id, note, timestamp
@@ -208,7 +207,8 @@ quota maggiore.
   di inizio competenza (o di scadenza), pesate per l'importo del bene. Una
   quota corretta a mano non si ricalcola. Partita senza beni e senza titolari
   → quote obbligatorie a mano.
-- **Ricalcolo da modulo**: arriva una versione nuova → si aggiorna la partita
+- **Ricalcolo da modulo**: arrivano dati diversi da quelli salvati (niente
+  numero di versione: si confrontano i dati, deciso nel piano 1a) → si aggiorna la partita
   se non ha abbinamenti e non è `modificata_a_mano`; altrimenti si salva
   `differenza_origine` e la scheda la mostra ("il modulo indica 412 €,
   registrati 400 €"), con "accetta" a mano. Obbligazione annullata con
