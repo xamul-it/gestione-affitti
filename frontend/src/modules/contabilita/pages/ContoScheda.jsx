@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Button } from '../../../components/UI';
+import { ConfirmDialog } from '../../../core/components/common';
 import { useAuth } from '../../../contexts/AuthContext';
 import { contiAPI, movimentiAPI } from '../services/contabilitaAPI';
 import { data, euro, messaggioErrore } from '../formato';
@@ -15,6 +16,7 @@ export default function ContoScheda() {
   const [movimenti, setMovimenti] = useState([]);
   const [errore, setErrore] = useState(null);
   const [modifica, setModifica] = useState(false);
+  const [daEliminare, setDaEliminare] = useState(null);
 
   const carica = useCallback(async () => {
     try {
@@ -29,7 +31,7 @@ export default function ContoScheda() {
   useEffect(() => { carica(); }, [carica]);
 
   const elimina = async (m) => {
-    if (!window.confirm(`Eliminare il movimento "${m.descrizione}" del ${data(m.data)}? Le partite che pagava tornano da pagare.`)) return;
+    setDaEliminare(null);
     try {
       await movimentiAPI.delete(m.id);
       carica();
@@ -75,7 +77,7 @@ export default function ContoScheda() {
                     </td>
                     <td className="cont-num">{euro(m.importo)}</td>
                     <td>{hasPermission('contabilita.delete') && (
-                      <Button size="sm" variant="ghost" onClick={() => elimina(m)}
+                      <Button size="sm" variant="ghost" onClick={() => setDaEliminare(m)}
                         aria-label={`Elimina movimento ${m.descrizione}`}>Elimina</Button>)}</td>
                   </tr>
                 ))}
@@ -85,6 +87,9 @@ export default function ContoScheda() {
           </div>
         </>
       )}
+      <ConfirmDialog isOpen={!!daEliminare} title="Elimina movimento" variant="danger" confirmLabel="Elimina"
+        message={daEliminare ? `Eliminare il movimento "${daEliminare.descrizione}" del ${data(daEliminare.data)}? Le partite che pagava tornano da pagare.` : ''}
+        onConfirm={() => elimina(daEliminare)} onCancel={() => setDaEliminare(null)} />
       {modifica && <ContoForm conto={conto} onClose={(s) => { setModifica(false); if (s) carica(); }} />}
     </div>
   );
