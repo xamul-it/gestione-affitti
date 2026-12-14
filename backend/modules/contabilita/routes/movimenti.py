@@ -32,14 +32,22 @@ class MovimentoIn(BaseModel):
     abbinamenti: List[AbbinamentoIn] = []
 
 
-def movimento_out(db: Session, m: Movimento) -> dict:
+def _abbinamento_out(db, a: Abbinamento, p: Partita, permessi) -> dict:
+    """A match on a partita the user cannot see keeps its amount (the movement adds up) but not
+    what it pays."""
+    if partita_visibile(db, p, permessi):
+        return {"id": a.id, "partita_id": p.id, "descrizione": p.descrizione, "importo": a.importo, "nascosta": False}
+    return {"id": a.id, "partita_id": None, "descrizione": None, "importo": a.importo, "nascosta": True}
+
+
+def movimento_out(db: Session, m: Movimento, user) -> dict:
+    permessi = permessi_utente(user)
     righe = (db.query(Abbinamento, Partita).join(Partita, Partita.id == Abbinamento.partita_id)
              .filter(Abbinamento.movimento_id == m.id).order_by(Abbinamento.id).all())
     return {"id": m.id, "conto_id": m.conto_id, "data": m.data, "importo": m.importo, "descrizione": m.descrizione,
             "controparte_testo": m.controparte_testo, "origine": m.origine, "note": m.note,
             "non_abbinato": svc.non_abbinato(db, m),
-            "abbinamenti": [{"id": a.id, "partita_id": p.id, "descrizione": p.descrizione, "importo": a.importo}
-                            for a, p in righe]}
+            "abbinamenti": [_abbinamento_out(db, a, p, permessi) for a, p in righe]}
 
 
 def _errore(e: svc.ErroreMovimento):
@@ -63,7 +71,7 @@ def elenca_movimenti_conto(conto_id: int, dal: Optional[date] = None, al: Option
         q = q.filter(Movimento.data >= dal)
     if al:
         q = q.filter(Movimento.data <= al)
-    return [movimento_out(db, m) for m in q.order_by(Movimento.data.desc(), Movimento.id.desc())]
+    return [movimento_out(db, m, current_user) for m in q.order_by(Movimento.data.desc(), Movimento.id.desc())]
 
 
 @router.post("/movimenti", status_code=201)
@@ -77,12 +85,14 @@ def registra_movimento(dati: MovimentoIn, db: Session = Depends(get_db),
     except svc.ErroreMovimento as e:
         raise _errore(e)
     db.commit()
-    return movimento_out(db, m)
+    return movimento_out(db, m, current_user)
 
 
 @router.delete("/movimenti/{movimento_id}", status_code=204)
 def elimina_movimento_api(movimento_id: int, db: Session = Depends(get_db),
                           current_user=Depends(require_permission("contabilita.delete"))):
+    _verifica_partite(db, [a.partita_id for a in db.query(Abbinamento).filter(Abbinamento.movimento_id == movimento_id)],
+                      current_user)
     try:
         svc.elimina_movimento(db, movimento_id, current_user.id)
     except svc.ErroreMovimento as e:
@@ -99,7 +109,7 @@ def abbina_api(movimento_id: int, dati: AbbinamentoIn, db: Session = Depends(get
     except svc.ErroreMovimento as e:
         raise _errore(e)
     db.commit()
-    return movimento_out(db, db.get(Movimento, movimento_id))
+    return movimento_out(db, db.get(Movimento, movimento_id), current_user)
 
 
 @router.delete("/abbinamenti/{abbinamento_id}", status_code=204)

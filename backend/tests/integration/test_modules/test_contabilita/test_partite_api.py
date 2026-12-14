@@ -122,3 +122,34 @@ def test_permesso_create_richiesto():
         assert e.value.status_code == 403
         for c in controlli:
             c(current_user=utente("contabilita.view", "contabilita.create"))
+
+
+def _movimento_su_unita(db):
+    u = unita(db)
+    p = _crea(db, [u])
+    c = Conto(nome="Conto visibilità")
+    db.add(c)
+    db.flush()
+    m = registra_movimento(dati=MovimentoIn(conto_id=c.id, data=date(2026, 1, 7), importo=Decimal("100"),
+                                            descrizione="Bonifico", abbinamenti=[{"partita_id": p["id"], "importo": "100"}]),
+                           db=db, current_user=ADMIN)
+    return c, m, p
+
+
+def test_movimenti_non_mostrano_partite_non_visibili(db_session):
+    c, m, p = _movimento_su_unita(db_session)
+    solo_terreni = utente("contabilita.view", "terreno.view")
+    movs = elenca_movimenti_conto(conto_id=c.id, dal=None, al=None, db=db_session, current_user=solo_terreni)
+    a = movs[0]["abbinamenti"][0]
+    assert (a["partita_id"], a["descrizione"], a["nascosta"], a["importo"]) == (None, None, True, Decimal("100.00"))
+
+
+def test_elimina_movimento_con_partita_non_visibile_404(db_session):
+    from contabilita.models import Movimento
+    from contabilita.routes.movimenti import elimina_movimento_api
+    c, m, p = _movimento_su_unita(db_session)
+    with pytest.raises(HTTPException) as e:
+        elimina_movimento_api(movimento_id=m["id"], db=db_session,
+                              current_user=utente("contabilita.view", "contabilita.delete", "terreno.view"))
+    assert e.value.status_code == 404
+    assert db_session.get(Movimento, m["id"]) is not None
