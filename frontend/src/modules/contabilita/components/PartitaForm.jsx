@@ -4,6 +4,7 @@ import { Button } from '../../../components/UI';
 import SelettoreBeni from '../../immobili/components/Selettore/SelettoreBeni';
 import { partiteAPI, vociAPI } from '../services/contabilitaAPI';
 import { centesimi, messaggioErrore } from '../formato';
+import Errore from './Errore';
 import './contabilita.css';
 
 /**
@@ -69,7 +70,7 @@ export default function PartitaForm({ onClose }) {
             </select>
           </div>
           <div className="cont-form__campo">
-            <label htmlFor={`${uid}-voce`}>Voce</label>
+            <label htmlFor={`${uid}-voce`}>Categoria</label>
             <select id={`${uid}-voce`} value={voce} required onChange={(e) => setVoce(e.target.value)}>
               {voci.map((v) => <option key={v.codice} value={v.codice}>{v.nome}</option>)}
             </select>
@@ -122,10 +123,10 @@ export default function PartitaForm({ onClose }) {
           </ul>
         )}
         <p className="cont-nota">Le quote di ciascuno si calcolano da chi ha diritti sui beni alla data di competenza.</p>
-        {errore && <p className="cont-errore" role="alert">{errore}</p>}
+        <Errore messaggio={errore} />
         <div className="cont-form__azioni">
           <Button type="button" variant="secondary" onClick={() => onClose(false)}>Annulla</Button>
-          <Button type="submit" disabled={salvando || !voce}>Salva</Button>
+          <Button type="submit" disabled={salvando || !voce}>{salvando ? 'Salvataggio…' : 'Salva'}</Button>
         </div>
       </form>
     </FormModal>

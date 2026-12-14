@@ -1,9 +1,9 @@
 import { Badge } from '../../../components/UI';
 
 const STATI = {
-  APERTA: { testo: 'Aperta', variante: 'neutral' },
-  PARZIALE: { testo: 'Parziale', variante: 'warning' },
-  PAGATA: { testo: 'Pagata', variante: 'success' },
+  APERTA: { testo: 'Da saldare', variante: 'neutral' },
+  PARZIALE: { testo: 'Saldata in parte', variante: 'warning' },
+  PAGATA: { testo: 'Saldata', variante: 'success' },
   ANNULLATA: { testo: 'Annullata', variante: 'neutral' },
 };
 

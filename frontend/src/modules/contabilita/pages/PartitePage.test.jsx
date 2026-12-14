@@ -10,6 +10,7 @@ vi.mock('../services/contabilitaAPI', () => ({
   vociAPI: { list: vi.fn() },
   movimentiAPI: { registra: vi.fn() },
 }));
+vi.mock('../../../core/hooks/useToast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
 vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ hasPermission: () => true }) }));
 
 const PARTITA = {
@@ -35,5 +36,13 @@ describe('PartitePage', () => {
     expect(within(riga).getByRole('button', { name: /accetta/i })).toBeInTheDocument();
     expect(screen.getByText(/^Da incassare:/)).toHaveTextContent('200,00');
     expect(screen.getByText('1 partita')).toBeInTheDocument();
+  });
+
+  it('segnala i dati diversi dal modulo e si accettano', async () => {
+    partiteAPI.list.mockResolvedValue({ data: { voci: [{ ...PARTITA, differenza_origine: null, dati_origine_diversi: true }],
+      totale: 1, totali: { entrate_aperte: '200.00', uscite_aperte: '0.00' } } });
+    render(<MemoryRouter><PartitePage /></MemoryRouter>);
+    expect(await screen.findByText(/Nel modulo di origine i dati sono cambiati/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Accetta i dati del modulo/ })).toBeInTheDocument();
   });
 });

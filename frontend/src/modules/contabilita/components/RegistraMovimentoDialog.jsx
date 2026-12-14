@@ -2,12 +2,14 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { FormModal } from '../../../core/components/FormBuilder';
 import { Button } from '../../../components/UI';
 import { contiAPI, movimentiAPI } from '../services/contabilitaAPI';
-import { centesimi, euro, oggi, messaggioErrore } from '../formato';
+import { centesimi, euro, messaggioErrore, oggi } from '../formato';
+import Errore from './Errore';
 import './contabilita.css';
 
 /**
  * One dialog to record a receipt or a payment on one or more partite of the same direction:
  * account, date, amount (proposed: the sum of what each partita still lacks), split per partita.
+ * The technical account of the payments recorded before the accounting is not offered.
  */
 export default function RegistraMovimentoDialog({ partite, onSalvato, onClose }) {
   const uid = useId();
@@ -24,14 +26,16 @@ export default function RegistraMovimentoDialog({ partite, onSalvato, onClose })
 
   useEffect(() => {
     contiAPI.list({ attivi: true }).then((r) => {
-      setConti(r.data);
-      if (r.data.length) setContoId(String(r.data[0].id));
+      const veri = r.data.filter((c) => !c.tecnico);
+      setConti(veri);
+      if (veri.length) setContoId(String(veri[0].id));
     }).catch(() => setErrore('Impossibile caricare i conti'));
   }, []);
 
   const sommaRighe = useMemo(
     () => Object.values(righe).reduce((t, v) => t + Number(centesimi(v)), 0), [righe]);
   const importo = importoManuale ?? sommaRighe;
+  const nonAbbinato = Number(centesimi(importo)) - sommaRighe;
 
   const salva = async (e) => {
     e.preventDefault();
@@ -83,18 +87,20 @@ export default function RegistraMovimentoDialog({ partite, onSalvato, onClose })
           <legend>Ripartizione sulle partite</legend>
           {partite.map((p) => (
             <div key={p.id} className="cont-form__partita">
-              <label htmlFor={`${uid}-p${p.id}`}>
-                {p.descrizione} <span className="cont-nota">(resta {euro(p.residuo)})</span>
-              </label>
-              <input id={`${uid}-p${p.id}`} type="number" step="0.01" min="0" aria-label={`Importo per ${p.descrizione}`}
+              <label htmlFor={`${uid}-p${p.id}`}>Importo per {p.descrizione}</label>
+              <span id={`${uid}-r${p.id}`} className="cont-nota">resta {euro(p.residuo)}</span>
+              <input id={`${uid}-p${p.id}`} type="number" step="0.01" min="0" aria-describedby={`${uid}-r${p.id}`}
                 value={righe[p.id]} onChange={(e) => setRighe({ ...righe, [p.id]: e.target.value })} />
             </div>
           ))}
+          {nonAbbinato > 0.004 && (
+            <p className="cont-nota" role="status">{euro(nonAbbinato)} non abbinati a nessuna partita</p>
+          )}
         </fieldset>
-        {errore && <p className="cont-errore" role="alert">{errore}</p>}
+        <Errore messaggio={errore} />
         <div className="cont-form__azioni">
           <Button type="button" variant="secondary" onClick={onClose}>Annulla</Button>
-          <Button type="submit" disabled={salvando}>{azione}</Button>
+          <Button type="submit" disabled={salvando}>{salvando ? 'Salvataggio…' : azione}</Button>
         </div>
       </form>
     </FormModal>

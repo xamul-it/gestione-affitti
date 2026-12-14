@@ -83,7 +83,8 @@ def test_dettaglio_non_visibile_404(db_session):
 
 def test_partita_senza_beni_visibile_a_chi_ha_contabilita(db_session):
     p = _crea(db_session)
-    assert leggi_partita(partita_id=p["id"], db=db_session, current_user=utente("contabilita.view"))["id"] == p["id"]
+    d = leggi_partita(partita_id=p["id"], db=db_session, current_user=utente("contabilita.view"))
+    assert d["id"] == p["id"] and d["dati_origine_diversi"] is False
 
 
 def test_registra_movimento_api(db_session):

@@ -40,4 +40,14 @@ describe('RegistraMovimentoDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Registra incasso' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('L\'importo supera quanto resta');
   });
+
+  it('non propone il conto tecnico e avvisa del non abbinato', async () => {
+    contiAPI.list.mockResolvedValue({ data: [{ id: 9, nome: 'Conto BPER', attivo: true, tecnico: false },
+      { id: 1, nome: 'Pagamenti registrati prima della contabilità', attivo: true, tecnico: true }] });
+    render(<RegistraMovimentoDialog partite={PARTITE} onSalvato={() => {}} onClose={() => {}} />);
+    await screen.findByRole('option', { name: 'Conto BPER' });
+    expect(screen.queryByRole('option', { name: /prima della contabilità/ })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Importo del movimento'), { target: { value: '600' } });
+    expect(screen.getByText(/20,00\s€ non abbinati a nessuna partita/)).toBeInTheDocument();
+  });
 });

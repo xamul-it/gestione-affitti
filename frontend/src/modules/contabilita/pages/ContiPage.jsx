@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button } from '../../../components/UI';
+import { Badge, Button } from '../../../components/UI';
+import { EmptyState, LoadingSpinner } from '../../../core/components/common';
+import Errore from '../components/Errore';
 import { FormModal } from '../../../core/components/FormBuilder';
 import { useAuth } from '../../../contexts/AuthContext';
 import SoggettoPicker from '../../anagrafica_italiana/components/SoggettiAnagrafici/SoggettoPicker';
@@ -98,7 +100,7 @@ export function ContoForm({ conto, onClose }) {
               && setIntestatari([...intestatari, { soggetto_id: s.id, nome: nomeSoggetto(s), quota: '' }])} />
           <p className="cont-nota">Quote come frazioni (es. 1/2); lasciale vuote per parti uguali.</p>
         </fieldset>
-        {errore && <p className="cont-errore" role="alert">{errore}</p>}
+        <Errore messaggio={errore} />
         <div className="cont-form__azioni">
           <Button type="button" variant="secondary" onClick={() => onClose(false)}>Annulla</Button>
           <Button type="submit">Salva</Button>
@@ -118,6 +120,7 @@ export default function ContiPage() {
   const carica = useCallback(async () => {
     try {
       setConti((await contiAPI.list()).data);
+      setErrore(null);
     } catch (err) {
       setErrore(messaggioErrore(err, 'Errore nel caricamento dei conti'));
     }
@@ -131,26 +134,31 @@ export default function ContiPage() {
         <h1>Conti</h1>
         {hasPermission('contabilita.create') && <Button onClick={() => setNuovo(true)}>Nuovo conto</Button>}
       </div>
-      {errore && <p className="cont-errore" role="alert">{errore}</p>}
-      <div className="cont-tabella-wrap">
-        <table className="cont-tabella">
-          <thead>
-            <tr><th scope="col">Conto</th><th scope="col">Tipo</th><th scope="col">Intestatari</th>
-              <th scope="col" className="cont-num">Saldo</th></tr>
-          </thead>
-          <tbody>
-            {(conti || []).map((c) => (
-              <tr key={c.id} className={c.attivo ? '' : 'cont-riga--spenta'}>
-                <td><Link to={`/contabilita/conti/${c.id}`}>{c.nome}</Link>{!c.attivo && ' (archiviato)'}</td>
-                <td>{TIPI[c.tipo] || c.tipo}</td>
-                <td>{c.intestatari.map((i) => `${i.nome} ${i.quota}`).join(', ') || '—'}</td>
-                <td className="cont-num">{euro(c.saldo)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {conti && conti.length === 0 && <p className="scheda-empty">Nessun conto: creane uno per registrare incassi e pagamenti</p>}
-      </div>
+      <Errore messaggio={errore} onRetry={carica} />
+      {!conti && !errore && <LoadingSpinner message="Caricamento conti…" />}
+      {conti && conti.length === 0 && (
+        <EmptyState title="Nessun conto" message="Crea un conto per registrare incassi e pagamenti." />)}
+      {conti && conti.length > 0 && (
+        <div className="cont-tabella-wrap">
+          <table className="cont-tabella">
+            <thead>
+              <tr><th scope="col">Conto</th><th scope="col">Tipo</th><th scope="col">Intestatari</th>
+                <th scope="col" className="cont-num">Saldo</th></tr>
+            </thead>
+            <tbody>
+              {conti.map((c) => (
+                <tr key={c.id} className={c.attivo ? '' : 'cont-riga--spenta'}>
+                  <td data-label="Conto"><Link to={`/contabilita/conti/${c.id}`}>{c.nome}</Link>
+                    {!c.attivo && <> <Badge variant="neutral">Archiviato</Badge></>}</td>
+                  <td data-label="Tipo">{TIPI[c.tipo] || c.tipo}</td>
+                  <td data-label="Intestatari">{c.intestatari.map((i) => `${i.nome} ${i.quota}`).join(', ') || '—'}</td>
+                  <td data-label="Saldo" className="cont-num">{euro(c.saldo)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {nuovo && <ContoForm onClose={(salvato) => { setNuovo(false); if (salvato) carica(); }} />}
     </div>
   );

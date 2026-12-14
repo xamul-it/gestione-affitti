@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import SezioneBene from './SezioneBene';
 import { partiteAPI } from '../services/contabilitaAPI';
 
+vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ hasPermission: () => true }) }));
 vi.mock('../services/contabilitaAPI', () => ({
   partiteAPI: { list: vi.fn() },
   contiAPI: { list: vi.fn() },
@@ -29,5 +30,11 @@ describe('SezioneBene', () => {
     expect(await screen.findByRole('heading', { name: 'Entrate e uscite' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '2026' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '2025' })).toBeInTheDocument();
+  });
+
+  it('un errore diverso da 403 si vede, con Riprova', async () => {
+    partiteAPI.list.mockRejectedValue({ response: { status: 500 } });
+    render(<MemoryRouter><SezioneBene immobileId={4} /></MemoryRouter>);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Riprova');
   });
 });
